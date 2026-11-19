@@ -959,15 +959,9 @@ textarea {
   font-family: var(--mono);
 }
 
-.project-detail {
+.project-pane {
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-  gap: 14px;
-}
-
-.project-pane {
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -1000,26 +994,34 @@ textarea {
   gap: 2px;
 }
 
-.file-row {
+.endpoint-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 8px;
+}
+
+.endpoint-file {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px 4px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.endpoint-row {
   gap: 10px;
-  width: 100%;
-  padding: 7px 9px;
-  border-radius: 7px;
-  text-align: left;
 }
 
-.file-row:hover {
-  background: var(--panel-strong);
-}
-
-.file-row.selected {
-  background: var(--accent-soft);
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-
-.file-name {
+.endpoint-path {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -1029,13 +1031,28 @@ textarea {
   font-size: 12.5px;
 }
 
+.base-url-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.base-url-label {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.base-url-row input {
+  max-width: 340px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
 .file-meta {
   flex: none;
   font-size: 11px;
-  color: var(--muted);
-}
-
-.project-request .file-meta {
   color: var(--muted);
 }
 
@@ -1155,7 +1172,4 @@ textarea {
     grid-template-columns: 220px minmax(0, 1fr);
   }
 
-  .project-detail {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

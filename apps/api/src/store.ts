@@ -29,7 +29,12 @@ async function load(): Promise<AppState> {
     cache = {
       collections: Array.isArray(parsed.collections) ? parsed.collections : [],
       history: Array.isArray(parsed.history) ? parsed.history : [],
-      projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+      projects: Array.isArray(parsed.projects)
+        ? parsed.projects.map((project) => ({
+            ...project,
+            baseUrl: typeof project.baseUrl === 'string' ? project.baseUrl : '',
+          }))
+        : [],
     };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;

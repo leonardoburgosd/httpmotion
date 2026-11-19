@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 
 import {
   createEmptyRequest,
+  createKeyValuePair,
   suggestRequestName,
   type Collection,
   type HistoryEntry,
-  type ParsedRequest,
   type ProjectSummary,
   type RequestDef,
+  type SourceEndpoint,
   type SendRequestPayload,
   type SendResponse,
 } from '@httpmotion/shared';
@@ -267,14 +268,23 @@ export function App() {
     }
   };
 
-  const openParsedRequest = (request: ParsedRequest) => {
+  const updateProject = async (projectId: string, patch: { baseUrl?: string }) => {
+    await api.updateProject(projectId, patch);
+    await loadProjects();
+  };
+
+  const openEndpoint = (endpoint: SourceEndpoint, baseUrl: string) => {
+    const absolute = /^https?:\/\//i.test(endpoint.path);
+    const prefix = baseUrl.trim().replace(/\/+$/, '');
+    const path = endpoint.path.startsWith('/') ? endpoint.path : `/${endpoint.path}`;
+
     resetEditor(
       createEmptyRequest({
-        name: request.name,
-        method: request.method,
-        url: request.url,
-        headers: structuredClone(request.headers),
-        body: { ...request.body },
+        name: endpoint.name,
+        method: endpoint.method,
+        url: absolute ? endpoint.path : `${prefix}${path}`,
+        headers: endpoint.headers ? structuredClone(endpoint.headers) : [createKeyValuePair()],
+        body: endpoint.body ? { ...endpoint.body } : { mode: 'none', raw: '' },
       }),
       null,
     );
@@ -340,7 +350,8 @@ export function App() {
           error={projectsError}
           onAddProject={(folderPath) => void addProject(folderPath)}
           onRemoveProject={(projectId) => void removeProject(projectId)}
-          onOpenRequest={openParsedRequest}
+          onUpdateProject={updateProject}
+          onOpenEndpoint={openEndpoint}
         />
       ) : (
       <div className="layout">

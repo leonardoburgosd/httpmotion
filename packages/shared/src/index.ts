@@ -90,14 +90,23 @@ export interface Project {
   name: string;
   rootPath: string;
   createdAt: string;
+  /** Prefijo con el que se arman las URLs de los endpoints, p. ej. http://localhost:5000. */
+  baseUrl: string;
 }
 
-/** A `.http`/`.rest` file found inside a project folder. */
-export interface ProjectFile {
-  relativePath: string;
-  size: number;
-  modifiedAt: string;
-  requestCount: number;
+/** An HTTP endpoint found in the project sources or in a `.http` file. */
+export interface SourceEndpoint {
+  /** Path relative to the project root. */
+  file: string;
+  /** 1-based line where the route was found (`0` when unknown). */
+  line: number;
+  method: HttpMethod;
+  /** Route as written in the code, e.g. `/api/users/{id}` or `http://host/path`. */
+  path: string;
+  name: string;
+  framework: string;
+  headers?: KeyValue[];
+  body?: RequestBody;
 }
 
 export type ProjectKind = 'frontend' | 'backend' | 'fullstack' | 'unknown';
@@ -147,12 +156,6 @@ export interface ParsedRequest {
   url: string;
   headers: KeyValue[];
   body: RequestBody;
-}
-
-export interface ParsedHttpFile {
-  relativePath: string;
-  content: string;
-  requests: ParsedRequest[];
 }
 
 export interface AppState {

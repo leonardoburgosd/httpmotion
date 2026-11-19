@@ -6,14 +6,8 @@ import express, { type Request, type RequestHandler, type Response } from 'expre
 import { createId, type Collection, type HistoryEntry, type Project } from '@httpmotion/shared';
 
 import { ValidationError, executeRequest, normalizeRequest, toSendPayload } from './proxy.js';
-import {
-  assertProjectRoot,
-  listDirectory,
-  listRoots,
-  readProjectFile,
-  scanProject,
-  summarizeProject,
-} from './projects.js';
+import { guessBaseUrl, scanEndpoints } from './endpoints.js';
+import { assertProjectRoot, listDirectory, listRoots, summarizeProject } from './projects.js';
 import { dataDir, packageRoot, readState, recordHistory, updateState } from './store.js';
 
 const app = express();
@@ -195,6 +189,7 @@ app.post(
 
     const rootPath = await assertProjectRoot(requested);
     const requestedName = String(body.name ?? '').trim();
+    const baseUrl = await guessBaseUrl(rootPath);
 
     const project = await updateState((state) => {
       const existing = state.projects.find((item) => item.rootPath === rootPath);
@@ -207,12 +202,42 @@ app.post(
         name: (requestedName || path.basename(rootPath) || rootPath).slice(0, 120),
         rootPath,
         createdAt: new Date().toISOString(),
+        baseUrl,
       };
       state.projects.push(created);
       return created;
     });
 
     res.status(201).json(await summarizeProject(project));
+  }),
+);
+
+app.patch(
+  '/api/projects/:projectId',
+  route(async (req, res) => {
+    const body = req.body as { name?: unknown; baseUrl?: unknown };
+
+    const project = await updateState((state) => {
+      const found = findProject(state.projects, param(req, 'projectId'));
+
+      if (body.name !== undefined) {
+        const name = String(body.name).trim();
+        if (name === '') throw new ValidationError('El nombre del proyecto no puede estar vacío.');
+        found.name = name.slice(0, 120);
+      }
+
+      if (body.baseUrl !== undefined) {
+        const baseUrl = String(body.baseUrl).trim().replace(/\/+$/, '');
+        if (baseUrl !== '' && !/^https?:\/\/[^\s]+$/i.test(baseUrl)) {
+          throw new ValidationError('La URL base debe empezar por http:// o https://');
+        }
+        found.baseUrl = baseUrl;
+      }
+
+      return found;
+    });
+
+    res.json(await summarizeProject(project));
   }),
 );
 
@@ -230,23 +255,11 @@ app.delete(
 );
 
 app.get(
-  '/api/projects/:projectId/files',
+  '/api/projects/:projectId/endpoints',
   route(async (req, res) => {
     const state = await readState();
     const project = findProject(state.projects, param(req, 'projectId'));
-    res.json(await scanProject(project.rootPath));
-  }),
-);
-
-app.get(
-  '/api/projects/:projectId/file',
-  route(async (req, res) => {
-    const state = await readState();
-    const project = findProject(state.projects, param(req, 'projectId'));
-    const file = String(req.query['path'] ?? '').trim();
-    if (file === '') throw new ValidationError('Indica el archivo a leer.');
-
-    res.json(await readProjectFile(project, file));
+    res.json(await scanEndpoints(project.rootPath));
   }),
 );
 

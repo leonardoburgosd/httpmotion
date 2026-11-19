@@ -1,43 +1,14 @@
 import { existsSync } from 'node:fs';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { readdir, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import {
-  isRequestFile,
-  parseHttpFile,
-  type DirectoryListing,
-  type Project,
-  type ProjectFile,
-  type ProjectSummary,
-} from '@httpmotion/shared';
+import type { DirectoryListing, Project, ProjectSummary } from '@httpmotion/shared';
 
 import { detectStack } from './detect.js';
+import { scanEndpoints } from './endpoints.js';
 import { ValidationError } from './proxy.js';
 
-/** Folders that never contain hand written requests and can be very large. */
-const SKIPPED_DIRECTORIES = new Set([
-  'node_modules',
-  '.git',
-  '.svn',
-  '.hg',
-  '.idea',
-  '.vscode',
-  'dist',
-  'build',
-  'out',
-  'target',
-  'coverage',
-  '.next',
-  '.nuxt',
-  'vendor',
-  '__pycache__',
-  '.venv',
-]);
-
-const MAX_SCAN_DEPTH = 6;
-const MAX_SCAN_FILES = 500;
-const MAX_FILE_BYTES = 1_000_000;
 const MAX_BROWSE_ENTRIES = 500;
 
 /** Candidate roots for the folder picker: drives on Windows, `/` elsewhere. */
@@ -98,85 +69,16 @@ export async function assertProjectRoot(rootPath: string): Promise<string> {
   return resolved;
 }
 
-/** Recursively finds `.http` / `.rest` files and counts the requests they hold. */
-export async function scanProject(rootPath: string): Promise<ProjectFile[]> {
-  const files: ProjectFile[] = [];
-
-  async function walk(directory: string, depth: number): Promise<void> {
-    if (depth > MAX_SCAN_DEPTH || files.length >= MAX_SCAN_FILES) return;
-
-    const entries = await readdir(directory, { withFileTypes: true }).catch(() => []);
-
-    for (const entry of entries) {
-      if (files.length >= MAX_SCAN_FILES) return;
-      if (entry.name.startsWith('.') && entry.isDirectory()) continue;
-
-      const fullPath = path.join(directory, entry.name);
-
-      if (entry.isDirectory()) {
-        if (SKIPPED_DIRECTORIES.has(entry.name)) continue;
-        await walk(fullPath, depth + 1);
-        continue;
-      }
-
-      if (!entry.isFile() || !isRequestFile(entry.name)) continue;
-
-      const info = await stat(fullPath).catch(() => null);
-      if (!info || info.size > MAX_FILE_BYTES) continue;
-
-      const content = await readFile(fullPath, 'utf8').catch(() => '');
-      files.push({
-        relativePath: toPosix(path.relative(rootPath, fullPath)),
-        size: info.size,
-        modifiedAt: info.mtime.toISOString(),
-        requestCount: parseHttpFile(content).length,
-      });
-    }
-  }
-
-  await walk(rootPath, 0);
-
-  return files.sort((left, right) => left.relativePath.localeCompare(right.relativePath, 'es'));
-}
-
 export async function summarizeProject(project: Project): Promise<ProjectSummary> {
-  const [files, stack] = await Promise.all([
-    scanProject(project.rootPath),
+  const [endpoints, stack] = await Promise.all([
+    scanEndpoints(project.rootPath),
     detectStack(project.rootPath),
   ]);
 
   return {
     ...project,
-    fileCount: files.length,
-    requestCount: files.reduce((total, file) => total + file.requestCount, 0),
+    fileCount: new Set(endpoints.map((endpoint) => endpoint.file)).size,
+    requestCount: endpoints.length,
     stack,
   };
-}
-
-/** Reads one request file, refusing anything outside the project folder. */
-export async function readProjectFile(project: Project, relativePath: string) {
-  const root = path.resolve(project.rootPath);
-  const resolved = path.resolve(root, relativePath);
-
-  if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) {
-    throw new ValidationError('La ruta del archivo está fuera del proyecto.');
-  }
-
-  const info = await stat(resolved).catch(() => null);
-  if (!info?.isFile()) throw new ValidationError(`El archivo no existe: ${relativePath}`);
-  if (info.size > MAX_FILE_BYTES) {
-    throw new ValidationError('El archivo es demasiado grande para abrirlo (máximo 1 MB).');
-  }
-
-  const content = await readFile(resolved, 'utf8');
-
-  return {
-    relativePath: toPosix(path.relative(root, resolved)),
-    content,
-    requests: parseHttpFile(content),
-  };
-}
-
-function toPosix(value: string): string {
-  return value.split(path.sep).join('/');
 }

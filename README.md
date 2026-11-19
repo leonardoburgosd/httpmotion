@@ -66,9 +66,16 @@ Con la web compilada, la API sirve también el frontend en <http://localhost:400
 - **Auth**: Bearer token o Basic (usuario/contraseña).
 - Respuesta con status, tiempo, tamaño, body formateado (JSON pretty / raw) y headers; botón de copiar.
 - Colecciones para guardar, renombrar y borrar requests.
-- **Proyectos**: vista principal donde eliges una carpeta del sistema; HttpMotion la lee,
-  lista sus archivos `.http`, `.rest` y `.https` (hasta 6 niveles, sin `node_modules`,
-  `.git`, `dist`…) y abre las requests de esos archivos en el editor.
+- **Proyectos**: vista principal donde eliges una carpeta del sistema; HttpMotion lee su
+  código (hasta 400 archivos, sin `node_modules`, `.git`, `dist`…) y extrae los endpoints:
+  - **C# / ASP.NET Core**: `[HttpGet]`, `[HttpPost]`… con `[Route]` de clase y de método
+    (incluido `[controller]`), `[Authorize]` (añade `Authorization: Bearer`) y `[FromBody]`
+    (body JSON); también minimal APIs (`MapGet`, `MapPost`…).
+  - **TypeScript / JavaScript**: `app.get`, `router.post`, `fastify.put`, `hono.patch`… y
+    decoradores de NestJS (`@Controller` + `@Get`, `@Post`…).
+  - También se siguen leyendo los archivos `.http`, `.rest` y `.https`.
+  Cada endpoint se abre en el editor con método, URL (`URL base` del proyecto + ruta),
+  headers y body detectados.
 - Al añadir un proyecto se detecta su stack (`package.json`, `go.mod`, `requirements.txt`,
   `pom.xml`, `Cargo.toml`, `*.csproj`, `composer.json`, `Gemfile`, `mix.exs`, `pubspec.yaml`,
   `index.html`) y se marca como **Frontend**, **Backend** o **Frontend + Backend**, con sus

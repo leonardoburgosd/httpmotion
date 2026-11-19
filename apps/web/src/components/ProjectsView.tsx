@@ -1,13 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type {
-  ParsedHttpFile,
-  ParsedRequest,
-  ProjectFile,
-  ProjectStack,
-  ProjectSummary,
-} from '@httpmotion/shared';
-import { formatBytes, projectKindLabel } from '@httpmotion/shared';
+import type { ProjectStack, ProjectSummary, SourceEndpoint } from '@httpmotion/shared';
+import { projectKindLabel } from '@httpmotion/shared';
 
 import { api } from '../lib/client';
 import { MethodBadge } from './Sidebar';
@@ -19,7 +13,8 @@ interface ProjectsViewProps {
   error: string | null;
   onAddProject: (folderPath: string) => void;
   onRemoveProject: (projectId: string) => void;
-  onOpenRequest: (request: ParsedRequest) => void;
+  onUpdateProject: (projectId: string, patch: { baseUrl?: string }) => Promise<void>;
+  onOpenEndpoint: (endpoint: SourceEndpoint, baseUrl: string) => void;
 }
 
 function errorMessage(error: unknown): string {
@@ -52,70 +47,79 @@ export function ProjectsView({
   error,
   onAddProject,
   onRemoveProject,
-  onOpenRequest,
+  onUpdateProject,
+  onOpenEndpoint,
 }: ProjectsViewProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
-  const [files, setFiles] = useState<ProjectFile[]>([]);
-  const [filesLoading, setFilesLoading] = useState(false);
-  const [filesError, setFilesError] = useState<string | null>(null);
-  const [openFile, setOpenFile] = useState<ParsedHttpFile | null>(null);
-  const [fileLoading, setFileLoading] = useState(false);
-  const [filePath, setFilePath] = useState<string | null>(null);
+  const [endpoints, setEndpoints] = useState<SourceEndpoint[]>([]);
+  const [endpointsLoading, setEndpointsLoading] = useState(false);
+  const [endpointsError, setEndpointsError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
+  const [baseUrlInput, setBaseUrlInput] = useState('');
+  const [baseUrlError, setBaseUrlError] = useState<string | null>(null);
+  const [savingBaseUrl, setSavingBaseUrl] = useState(false);
 
   const activeProject = projects.find((project) => project.id === activeProjectId) ?? null;
 
-  const openProjectFile = useCallback(async (projectId: string, relativePath: string) => {
-    setFileLoading(true);
-    setFilePath(relativePath);
-    setFilesError(null);
-
-    try {
-      setOpenFile(await api.projectFile(projectId, relativePath));
-    } catch (cause) {
-      setOpenFile(null);
-      setFilesError(errorMessage(cause));
-    } finally {
-      setFileLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    setBaseUrlInput(activeProject?.baseUrl ?? '');
+    setBaseUrlError(null);
+  }, [activeProjectId, activeProject?.baseUrl]);
 
   useEffect(() => {
     if (activeProjectId === null) {
-      setFiles([]);
-      setOpenFile(null);
-      setFilePath(null);
+      setEndpoints([]);
       return;
     }
 
     let cancelled = false;
-    setFilesLoading(true);
-    setFilesError(null);
-    setOpenFile(null);
-    setFilePath(null);
+    setEndpointsLoading(true);
+    setEndpointsError(null);
 
     api
-      .projectFiles(activeProjectId)
+      .endpoints(activeProjectId)
       .then((next) => {
-        if (cancelled) return;
-        setFiles(next);
-        const first = next[0]?.relativePath;
-        if (first !== undefined) void openProjectFile(activeProjectId, first);
+        if (!cancelled) setEndpoints(next);
       })
       .catch((cause: unknown) => {
-        if (!cancelled) setFilesError(errorMessage(cause));
+        if (!cancelled) setEndpointsError(errorMessage(cause));
       })
       .finally(() => {
-        if (!cancelled) setFilesLoading(false);
+        if (!cancelled) setEndpointsLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [activeProjectId, openProjectFile, reloadToken]);
+  }, [activeProjectId, reloadToken]);
+
+  const saveBaseUrl = useCallback(async () => {
+    if (activeProject === null) return;
+
+    setSavingBaseUrl(true);
+    setBaseUrlError(null);
+
+    try {
+      await onUpdateProject(activeProject.id, { baseUrl: baseUrlInput.trim() });
+    } catch (cause) {
+      setBaseUrlError(errorMessage(cause));
+    } finally {
+      setSavingBaseUrl(false);
+    }
+  }, [activeProject, baseUrlInput, onUpdateProject]);
 
   if (activeProject !== null) {
+    const groups: Array<{ file: string; items: SourceEndpoint[] }> = [];
+    for (const endpoint of endpoints) {
+      const last = groups[groups.length - 1];
+      if (last !== undefined && last.file === endpoint.file) {
+        last.items.push(endpoint);
+      } else {
+        groups.push({ file: endpoint.file, items: [endpoint] });
+      }
+    }
+
     return (
       <section className="projects">
         <div className="projects-head">
@@ -142,59 +146,68 @@ export function ProjectsView({
           </button>
         </div>
 
-        <div className="project-detail">
-          <div className="project-pane">
-            <div className="pane-head">Archivos ({files.length})</div>
-            <div className="pane-body">
-              {filesLoading ? <p className="empty-hint">Buscando archivos .http…</p> : null}
-              {!filesLoading && files.length === 0 ? (
-                <p className="empty-hint">
-                  No hay archivos <code>.http</code> ni <code>.rest</code> en esta carpeta.
-                </p>
-              ) : null}
-              {files.map((file) => (
-                <button
-                  key={file.relativePath}
-                  type="button"
-                  className={`file-row${filePath === file.relativePath ? ' selected' : ''}`}
-                  onClick={() => void openProjectFile(activeProject.id, file.relativePath)}
-                  title={file.relativePath}
-                >
-                  <span className="file-name">{file.relativePath}</span>
-                  <span className="file-meta">
-                    {file.requestCount} req · {formatBytes(file.size)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+        <div className="base-url-row">
+          <label className="base-url-label" htmlFor="project-base-url">
+            URL base
+          </label>
+          <input
+            id="project-base-url"
+            value={baseUrlInput}
+            placeholder="http://localhost:5000"
+            spellCheck={false}
+            onChange={(event) => setBaseUrlInput(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') void saveBaseUrl();
+            }}
+          />
+          <button
+            type="button"
+            className="button secondary"
+            disabled={savingBaseUrl || baseUrlInput === activeProject.baseUrl}
+            onClick={() => void saveBaseUrl()}
+          >
+            Guardar
+          </button>
+        </div>
+        {baseUrlError !== null ? <p className="error-text">{baseUrlError}</p> : null}
 
-          <div className="project-pane">
-            <div className="pane-head">
-              {openFile !== null ? openFile.relativePath : 'Requests'}
-            </div>
-            <div className="pane-body">
-              {fileLoading ? <p className="empty-hint">Abriendo archivo…</p> : null}
-              {filesError !== null ? <p className="error-text">{filesError}</p> : null}
-              {!fileLoading && openFile !== null && openFile.requests.length === 0 ? (
-                <p className="empty-hint">
-                  Este archivo no tiene requests en formato <code>MÉTODO url</code>.
-                </p>
-              ) : null}
-              {openFile?.requests.map((request, index) => (
-                <button
-                  key={`${request.method}-${request.url}-${index}`}
-                  type="button"
-                  className="request-item project-request"
-                  title={request.url}
-                  onClick={() => onOpenRequest(request)}
-                >
-                  <MethodBadge method={request.method} />
-                  <span className="request-item-name">{request.name}</span>
-                  <span className="file-meta">Abrir</span>
-                </button>
-              ))}
-            </div>
+        <div className="project-pane">
+          <div className="pane-head">Endpoints ({endpoints.length})</div>
+          <div className="pane-body">
+            {endpointsLoading ? <p className="empty-hint">Buscando endpoints en el código…</p> : null}
+            {endpointsError !== null ? <p className="error-text">{endpointsError}</p> : null}
+            {!endpointsLoading && endpointsError === null && endpoints.length === 0 ? (
+              <p className="empty-hint">
+                No se han encontrado endpoints en archivos <code>.cs</code>, <code>.ts</code> o{' '}
+                <code>.js</code> (controllers <code>[HttpGet]</code>, <code>MapGet</code>,{' '}
+                <code>app.get</code>, <code>router.post</code>, <code>@Get</code>…).
+              </p>
+            ) : null}
+
+            {groups.map((group) => (
+              <div key={group.file} className="endpoint-group">
+                <div className="endpoint-file" title={group.file}>
+                  {group.file}
+                  <span className="file-meta">{group.items.length}</span>
+                </div>
+                {group.items.map((endpoint, index) => (
+                  <button
+                    key={`${endpoint.file}-${endpoint.line}-${endpoint.method}-${endpoint.path}-${index}`}
+                    type="button"
+                    className="request-item endpoint-row"
+                    title={`${endpoint.name} · ${endpoint.framework}`}
+                    onClick={() => onOpenEndpoint(endpoint, activeProject.baseUrl)}
+                  >
+                    <MethodBadge method={endpoint.method} />
+                    <span className="endpoint-path">{endpoint.path}</span>
+                    <span className="file-meta">
+                      {endpoint.name}
+                      {endpoint.line > 0 ? ` · L${endpoint.line}` : ''}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -207,7 +220,8 @@ export function ProjectsView({
         <div className="projects-head-text">
           <h1>Proyectos</h1>
           <p className="projects-path">
-            Carpetas del sistema con archivos <code>.http</code> / <code>.rest</code>.
+            Endpoints encontrados en código (<code>.cs</code>, <code>.ts</code>, <code>.js</code>) o
+            en archivos <code>.http</code>.
           </p>
         </div>
         <button type="button" className="button" onClick={() => setPickerOpen(true)}>
@@ -222,8 +236,8 @@ export function ProjectsView({
         <div className="projects-empty">
           <h2>Todavía no hay proyectos</h2>
           <p>
-            Elige una carpeta del sistema y HttpMotion leerá los archivos <code>.http</code> de
-            dentro para abrir sus requests en el editor.
+            Elige una carpeta y HttpMotion leerá los endpoints de su código (.cs, .ts, .js) para
+            abrirlos como requests configurables.
           </p>
           <button type="button" className="button" onClick={() => setPickerOpen(true)}>
             Elegir carpeta
@@ -245,7 +259,7 @@ export function ProjectsView({
                 {project.rootPath}
               </span>
               <span className="project-stats">
-                {project.fileCount} archivos · {project.requestCount} requests
+                {project.fileCount} archivos · {project.requestCount} endpoints
               </span>
               <StackBadges stack={project.stack} />
             </button>

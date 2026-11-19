@@ -395,6 +395,11 @@
       "packageName": "@httpmotion/web",
       "projectFolder": "apps/web",
       "tags": ["app"]
+    },
+    {
+      "packageName": "@httpmotion/desktop",
+      "projectFolder": "apps/desktop",
+      "tags": ["app"]
     }
 
     // {

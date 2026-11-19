@@ -4,8 +4,18 @@ import { fileURLToPath } from 'node:url';
 
 import { HISTORY_LIMIT, type AppState, type HistoryEntry } from '@httpmotion/shared';
 
-/** `apps/api` — works both when running from `src` (tsx) and from `dist` (node). */
-export const packageRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+/**
+ * `apps/api` — works from `src` (tsx) and `dist` (node).
+ * The bundled desktop build has no `import.meta.url`, and there the desktop app
+ * always sets HTTPMOTION_DATA_DIR / HTTPMOTION_WEB_DIR anyway.
+ */
+export const packageRoot = (() => {
+  try {
+    return path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+  } catch {
+    return process.cwd();
+  }
+})();
 
 export const dataDir = process.env['HTTPMOTION_DATA_DIR']
   ? path.resolve(process.env['HTTPMOTION_DATA_DIR'])

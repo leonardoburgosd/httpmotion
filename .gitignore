@@ -124,3 +124,8 @@ dist-storybook/
 
 # HttpMotion runtime data (colecciones, historial, proyectos y clave de IA)
 apps/api/data/
+
+# Desktop installer build output
+apps/desktop/api.cjs
+apps/desktop/web/
+apps/desktop/release/

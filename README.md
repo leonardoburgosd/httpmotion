@@ -13,6 +13,7 @@ en el historial.
 apps/
   api/      Servidor Express: proxy HTTP + persistencia (JSON en disco)
   web/      Cliente React + Vite
+  desktop/  Host Electron + instalador NSIS (genera api.cjs, web/ y release/ aquí)
 packages/
   shared/   Tipos y lógica compartida (composición de la request)
 ```
@@ -56,6 +57,25 @@ cd apps/api && rushx start
 
 Con la web compilada, la API sirve también el frontend en <http://localhost:4000>.
 
+## Instalador para Windows
+
+`apps/desktop` envuelve el API y la web en Electron y los empaqueta en un instalador NSIS:
+
+```bash
+npx rush build
+cd apps/desktop && npx rushx installer
+```
+
+El resultado queda en `apps/desktop/release/HttpMotion-Setup-0.1.0.exe` (~98 MB). El instalador
+crea accesos en el escritorio y el menú Inicio, no necesita Node.js y guarda los datos en
+`%APPDATA%\HttpMotion\data` (colecciones, historial, proyectos y `ai-config.json`).
+
+La app empaquetada arranca el API en `127.0.0.1` sobre un puerto libre y abre una ventana que
+carga esa URL; el servidor se cierra al salir. El API se compila con esbuild en un único
+`api.cjs` (Express incluido), así que el instalador no depende de `node_modules`.
+
+El instalador no está firmado: Windows SmartScreen puede pedir confirmación la primera vez.
+
 ## Funcionalidad
 
 - Métodos `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`.
@@ -98,6 +118,7 @@ Con la web compilada, la API sirve también el frontend en <http://localhost:400
 
 Las colecciones, los proyectos y el historial se guardan en `apps/api/data/store.json` (no versionado).
 La configuración de IA y su clave viven en `apps/api/data/ai-config.json`, también fuera del repo.
+En la app instalada, ambos archivos están en `%APPDATA%\HttpMotion\data`.
 Quitar un proyecto de la vista solo lo olvida: no borra la carpeta del disco.
 Puedes cambiar la carpeta con la variable de entorno `HTTPMOTION_DATA_DIR`.
 

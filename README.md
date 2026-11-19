@@ -1,0 +1,88 @@
+# HttpMotion
+
+Cliente HTTP para probar endpoints, al estilo Postman pero ligero y local. Construido como
+monorepo con [Rush](https://rushjs.io/).
+
+Elige método, escribe la URL, añade params/headers/body/auth y mira la respuesta con su
+status, tiempo y tamaño. Las requests se pueden guardar en colecciones y cada envío queda
+en el historial.
+
+## Estructura
+
+```
+apps/
+  api/      Servidor Express: proxy HTTP + persistencia (JSON en disco)
+  web/      Cliente React + Vite
+packages/
+  shared/   Tipos y lógica compartida (composición de la request)
+```
+
+La web nunca llama directamente al endpoint: se lo pasa al proxy local (`POST /api/proxy`),
+así que **no te bloquea el CORS** y funciona con cualquier método, header o body.
+
+## Requisitos
+
+- Node.js 24 o superior
+- Rush (`npm install -g @microsoft/rush`)
+
+## Instalación
+
+```bash
+rush update
+```
+
+## Desarrollo
+
+```bash
+rush dev
+```
+
+- Web: <http://localhost:5173>
+- API: <http://localhost:4000>
+
+También puedes arrancar cada mitad por separado:
+
+```bash
+cd apps/api && rushx dev     # API con recarga automática
+cd apps/web && rushx dev     # Vite dev server
+```
+
+## Build y uso local
+
+```bash
+rush build
+cd apps/api && rushx start
+```
+
+Con la web compilada, la API sirve también el frontend en <http://localhost:4000>.
+
+## Funcionalidad
+
+- Métodos `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`.
+- **Params**: query string con pares activables.
+- **Headers**: pares clave/valor activables.
+- **Body**: `none`, `JSON`, `Texto` o `Form` (`application/x-www-form-urlencoded`);
+  el `Content-Type` se rellena solo si no lo defines.
+- **Auth**: Bearer token o Basic (usuario/contraseña).
+- Respuesta con status, tiempo, tamaño, body formateado (JSON pretty / raw) y headers; botón de copiar.
+- Colecciones para guardar, renombrar y borrar requests.
+- Historial de las últimas 50 requests (clic para reenviarlas).
+- `Ctrl/Cmd + Enter` para enviar.
+- Timeout de 30 s y respuestas truncadas a 2 MB.
+
+## Datos
+
+Las colecciones y el historial se guardan en `apps/api/data/store.json` (no versionado).
+Puedes cambiar la carpeta con la variable de entorno `HTTPMOTION_DATA_DIR`.
+
+## Variables de entorno
+
+| Variable               | Por defecto        | Descripción                      |
+| ---------------------- | ------------------ | -------------------------------- |
+| `HTTPMOTION_PORT`      | `4000`             | Puerto de la API                 |
+| `HTTPMOTION_DATA_DIR`  | `apps/api/data`    | Carpeta donde se guarda el estado |
+
+## Aviso
+
+El proxy permite peticiones a cualquier host, incluida la red local. Está pensado para
+ejecutarse en tu máquina; no lo publiques en internet tal cual.

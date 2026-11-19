@@ -3,9 +3,17 @@ import path from 'node:path';
 
 import express, { type Request, type RequestHandler, type Response } from 'express';
 
-import { createId, type Collection, type HistoryEntry } from '@httpmotion/shared';
+import { createId, type Collection, type HistoryEntry, type Project } from '@httpmotion/shared';
 
 import { ValidationError, executeRequest, normalizeRequest, toSendPayload } from './proxy.js';
+import {
+  assertProjectRoot,
+  listDirectory,
+  listRoots,
+  readProjectFile,
+  scanProject,
+  summarizeProject,
+} from './projects.js';
 import { dataDir, packageRoot, readState, recordHistory, updateState } from './store.js';
 
 const app = express();
@@ -24,6 +32,12 @@ function findCollection(collections: Collection[], collectionId: string): Collec
   const collection = collections.find((item) => item.id === collectionId);
   if (!collection) throw new ValidationError('Colección no encontrada.');
   return collection;
+}
+
+function findProject(projects: Project[], projectId: string): Project {
+  const project = projects.find((item) => item.id === projectId);
+  if (!project) throw new ValidationError('Proyecto no encontrado.');
+  return project;
 }
 
 /** Express 5 types route params as `string | string[]`; ids are always simple strings. */
@@ -148,6 +162,91 @@ app.delete(
       state.history = [];
     });
     res.status(204).end();
+  }),
+);
+
+app.get('/api/fs/roots', (_req, res) => {
+  res.json(listRoots());
+});
+
+app.get(
+  '/api/fs',
+  route(async (req, res) => {
+    const target = String(req.query['path'] ?? '').trim();
+    if (target === '') throw new ValidationError('Indica una carpeta para explorar.');
+    res.json(await listDirectory(target));
+  }),
+);
+
+app.get(
+  '/api/projects',
+  route(async (_req, res) => {
+    const state = await readState();
+    res.json(await Promise.all(state.projects.map(summarizeProject)));
+  }),
+);
+
+app.post(
+  '/api/projects',
+  route(async (req, res) => {
+    const body = req.body as { rootPath?: unknown; name?: unknown };
+    const requested = String(body.rootPath ?? '').trim();
+    if (requested === '') throw new ValidationError('Selecciona una carpeta para crear el proyecto.');
+
+    const rootPath = await assertProjectRoot(requested);
+    const requestedName = String(body.name ?? '').trim();
+
+    const project = await updateState((state) => {
+      const existing = state.projects.find((item) => item.rootPath === rootPath);
+      if (existing) {
+        throw new ValidationError(`Esa carpeta ya está en Proyectos como «${existing.name}».`);
+      }
+
+      const created: Project = {
+        id: createId(),
+        name: (requestedName || path.basename(rootPath) || rootPath).slice(0, 120),
+        rootPath,
+        createdAt: new Date().toISOString(),
+      };
+      state.projects.push(created);
+      return created;
+    });
+
+    res.status(201).json(await summarizeProject(project));
+  }),
+);
+
+app.delete(
+  '/api/projects/:projectId',
+  route(async (req, res) => {
+    await updateState((state) => {
+      const index = state.projects.findIndex((item) => item.id === param(req, 'projectId'));
+      if (index === -1) throw new ValidationError('Proyecto no encontrado.');
+      state.projects.splice(index, 1);
+    });
+
+    res.status(204).end();
+  }),
+);
+
+app.get(
+  '/api/projects/:projectId/files',
+  route(async (req, res) => {
+    const state = await readState();
+    const project = findProject(state.projects, param(req, 'projectId'));
+    res.json(await scanProject(project.rootPath));
+  }),
+);
+
+app.get(
+  '/api/projects/:projectId/file',
+  route(async (req, res) => {
+    const state = await readState();
+    const project = findProject(state.projects, param(req, 'projectId'));
+    const file = String(req.query['path'] ?? '').trim();
+    if (file === '') throw new ValidationError('Indica el archivo a leer.');
+
+    res.json(await readProjectFile(project, file));
   }),
 );
 

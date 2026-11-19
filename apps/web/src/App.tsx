@@ -5,11 +5,14 @@ import {
   suggestRequestName,
   type Collection,
   type HistoryEntry,
+  type ParsedRequest,
+  type ProjectSummary,
   type RequestDef,
   type SendRequestPayload,
   type SendResponse,
 } from '@httpmotion/shared';
 
+import { ProjectsView } from './components/ProjectsView';
 import { RequestBuilder, type RequestTab } from './components/RequestBuilder';
 import { ResponsePanel } from './components/ResponsePanel';
 import { SaveDialog } from './components/SaveDialog';
@@ -21,6 +24,8 @@ interface Selection {
   requestId: string;
 }
 
+type View = 'proyectos' | 'editor';
+
 const UNTITLED = 'Request sin guardar';
 
 function errorMessage(error: unknown): string {
@@ -30,6 +35,11 @@ function errorMessage(error: unknown): string {
 export function App() {
   const [collections, setCollections] = useState<Collection[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+
+  const [view, setView] = useState<View>('proyectos');
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
 
   const [draft, setDraft] = useState<RequestDef>(() => createEmptyRequest({ name: UNTITLED }));
   const [selection, setSelection] = useState<Selection | null>(null);
@@ -47,9 +57,25 @@ export function App() {
     setHistory(state.history);
   }, []);
 
+  const loadProjects = useCallback(async () => {
+    setProjectsLoading(true);
+    try {
+      setProjects(await api.projects());
+      setProjectsError(null);
+    } catch (cause) {
+      setProjectsError(errorMessage(cause));
+    } finally {
+      setProjectsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     refresh().catch((cause: unknown) => setError(errorMessage(cause)));
   }, [refresh]);
+
+  useEffect(() => {
+    void loadProjects();
+  }, [loadProjects]);
 
   const updateDraft = (patch: Partial<RequestDef>) => {
     setDraft((current) => ({ ...current, ...patch }));
@@ -221,6 +247,41 @@ export function App() {
     }
   };
 
+  const addProject = async (folderPath: string) => {
+    try {
+      await api.createProject(folderPath);
+      setProjectsError(null);
+      await loadProjects();
+    } catch (cause) {
+      setProjectsError(errorMessage(cause));
+    }
+  };
+
+  const removeProject = async (projectId: string) => {
+    try {
+      await api.deleteProject(projectId);
+      setProjectsError(null);
+      await loadProjects();
+    } catch (cause) {
+      setProjectsError(errorMessage(cause));
+    }
+  };
+
+  const openParsedRequest = (request: ParsedRequest) => {
+    resetEditor(
+      createEmptyRequest({
+        name: request.name,
+        method: request.method,
+        url: request.url,
+        headers: structuredClone(request.headers),
+        body: { ...request.body },
+      }),
+      null,
+    );
+    setActiveTab('params');
+    setView('editor');
+  };
+
   const selectHistory = (entry: HistoryEntry) => {
     resetEditor(
       createEmptyRequest({
@@ -243,12 +304,45 @@ export function App() {
           HttpMotion
         </div>
         <span className="brand-sub">Cliente HTTP para probar endpoints</span>
+        <nav className="view-nav">
+          <button
+            type="button"
+            className={view === 'proyectos' ? 'active' : ''}
+            onClick={() => setView('proyectos')}
+          >
+            Proyectos
+          </button>
+          <button
+            type="button"
+            className={view === 'editor' ? 'active' : ''}
+            onClick={() => setView('editor')}
+          >
+            Editor
+          </button>
+        </nav>
         <span className="topbar-spacer" />
-        <button type="button" className="button secondary" onClick={startNewRequest}>
+        <button
+          type="button"
+          className="button secondary"
+          onClick={() => {
+            startNewRequest();
+            setView('editor');
+          }}
+        >
           + Nueva request
         </button>
       </header>
 
+      {view === 'proyectos' ? (
+        <ProjectsView
+          projects={projects}
+          loading={projectsLoading}
+          error={projectsError}
+          onAddProject={(folderPath) => void addProject(folderPath)}
+          onRemoveProject={(projectId) => void removeProject(projectId)}
+          onOpenRequest={openParsedRequest}
+        />
+      ) : (
       <div className="layout">
         <Sidebar
           collections={collections}
@@ -280,6 +374,7 @@ export function App() {
           <ResponsePanel response={response} sending={sending} />
         </div>
       </div>
+      )}
 
       {saveOpen ? (
         <SaveDialog

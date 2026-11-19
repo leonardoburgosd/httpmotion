@@ -17,7 +17,7 @@ let cache: AppState | null = null;
 let writeQueue: Promise<unknown> = Promise.resolve();
 
 function emptyState(): AppState {
-  return { collections: [], history: [] };
+  return { collections: [], history: [], projects: [] };
 }
 
 async function load(): Promise<AppState> {
@@ -29,6 +29,7 @@ async function load(): Promise<AppState> {
     cache = {
       collections: Array.isArray(parsed.collections) ? parsed.collections : [],
       history: Array.isArray(parsed.history) ? parsed.history : [],
+      projects: Array.isArray(parsed.projects) ? parsed.projects : [],
     };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;

@@ -66,13 +66,17 @@ Con la web compilada, la API sirve también el frontend en <http://localhost:400
 - **Auth**: Bearer token o Basic (usuario/contraseña).
 - Respuesta con status, tiempo, tamaño, body formateado (JSON pretty / raw) y headers; botón de copiar.
 - Colecciones para guardar, renombrar y borrar requests.
+- **Proyectos**: vista principal donde eliges una carpeta del sistema; HttpMotion la lee,
+  lista sus archivos `.http`, `.rest` y `.https` (hasta 6 niveles, sin `node_modules`,
+  `.git`, `dist`…) y abre las requests de esos archivos en el editor.
 - Historial de las últimas 50 requests (clic para reenviarlas).
 - `Ctrl/Cmd + Enter` para enviar.
 - Timeout de 30 s y respuestas truncadas a 2 MB.
 
 ## Datos
 
-Las colecciones y el historial se guardan en `apps/api/data/store.json` (no versionado).
+Las colecciones, los proyectos y el historial se guardan en `apps/api/data/store.json` (no versionado).
+Quitar un proyecto de la vista solo lo olvida: no borra la carpeta del disco.
 Puedes cambiar la carpeta con la variable de entorno `HTTPMOTION_DATA_DIR`.
 
 ## Variables de entorno

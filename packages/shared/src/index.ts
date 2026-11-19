@@ -84,9 +84,56 @@ export interface SendResult {
 
 export type SendResponse = { ok: true; result: SendResult } | { ok: false; error: string };
 
+/** A folder on the local machine that the app treats as a project. */
+export interface Project {
+  id: string;
+  name: string;
+  rootPath: string;
+  createdAt: string;
+}
+
+/** A `.http`/`.rest` file found inside a project folder. */
+export interface ProjectFile {
+  relativePath: string;
+  size: number;
+  modifiedAt: string;
+  requestCount: number;
+}
+
+export interface ProjectSummary extends Project {
+  fileCount: number;
+  requestCount: number;
+}
+
+export interface DirectoryEntry {
+  name: string;
+  path: string;
+}
+
+export interface DirectoryListing {
+  path: string;
+  parent: string | null;
+  directories: DirectoryEntry[];
+}
+
+export interface ParsedRequest {
+  name: string;
+  method: HttpMethod;
+  url: string;
+  headers: KeyValue[];
+  body: RequestBody;
+}
+
+export interface ParsedHttpFile {
+  relativePath: string;
+  content: string;
+  requests: ParsedRequest[];
+}
+
 export interface AppState {
   collections: Collection[];
   history: HistoryEntry[];
+  projects: Project[];
 }
 
 export const HISTORY_LIMIT = 50;
@@ -242,6 +289,106 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export const REQUEST_FILE_EXTENSIONS: readonly string[] = ['.http', '.rest', '.https'];
+
+/** True for files HttpMotion knows how to read as request collections. */
+export function isRequestFile(fileName: string): boolean {
+  return REQUEST_FILE_EXTENSIONS.includes(pathExtension(fileName));
+}
+
+function pathExtension(fileName: string): string {
+  const dot = fileName.lastIndexOf('.');
+  return dot === -1 ? '' : fileName.slice(dot).toLowerCase();
+}
+
+/**
+ * Reads the `.http` / `.rest` format: blocks separated by `###`, the first line of
+ * each block is `METHOD url` and the headers follow until the first blank line.
+ */
+export function parseHttpFile(content: string): ParsedRequest[] {
+  const requests: ParsedRequest[] = [];
+  const blocks = splitRequestBlocks(content);
+
+  for (const block of blocks) {
+    const lines = block.lines;
+    let index = 0;
+
+    while (index < lines.length && lines[index]?.trim() === '') index += 1;
+    const requestLine = lines[index]?.trim() ?? '';
+    if (requestLine === '') continue;
+
+    // Comment lines (`# ...`) may precede the request line.
+    if (requestLine.startsWith('#') || requestLine.startsWith('//')) continue;
+
+    const match = /^(?:(?<method>[A-Za-z]+)\s+)?(?<url>\S.*)$/.exec(requestLine);
+    if (!match?.groups) continue;
+
+    const rawMethod = (match.groups['method'] ?? 'GET').toUpperCase();
+    const method = isHttpMethod(rawMethod) ? rawMethod : 'GET';
+    const url = (match.groups['url'] ?? '').trim();
+    if (url === '') continue;
+
+    index += 1;
+    const headers: KeyValue[] = [];
+    while (index < lines.length && (lines[index] ?? '').trim() !== '') {
+      const headerLine = (lines[index] ?? '').trim();
+      index += 1;
+      const separator = headerLine.indexOf(':');
+      if (separator <= 0) continue;
+      headers.push({
+        id: createId(),
+        key: headerLine.slice(0, separator).trim(),
+        value: headerLine.slice(separator + 1).trim(),
+        enabled: true,
+      });
+    }
+
+    const rawBody = lines.slice(index).join('\n').trim();
+    const contentType = headers.find((header) => header.key.toLowerCase() === 'content-type')?.value ?? '';
+    const bodyMode: BodyMode =
+      rawBody === ''
+        ? 'none'
+        : contentType.includes('json')
+          ? 'json'
+          : contentType.includes('x-www-form-urlencoded')
+            ? 'form'
+            : 'text';
+
+    requests.push({
+      name: block.label !== '' ? block.label : suggestRequestName(method, url),
+      method,
+      url,
+      headers: headers.length > 0 ? headers : [createKeyValuePair()],
+      body: { mode: bodyMode, raw: rawBody },
+    });
+  }
+
+  return requests;
+}
+
+interface RawBlock {
+  label: string;
+  lines: string[];
+}
+
+/** Splits on `###` separators, keeping the text after `###` as the request name. */
+function splitRequestBlocks(content: string): RawBlock[] {
+  const blocks: RawBlock[] = [];
+  let current: RawBlock = { label: '', lines: [] };
+
+  for (const line of content.split(/\r?\n/)) {
+    if (/^\s*###/.test(line)) {
+      blocks.push(current);
+      current = { label: line.replace(/^\s*#+\s*/, '').trim(), lines: [] };
+      continue;
+    }
+    current.lines.push(line);
+  }
+
+  blocks.push(current);
+  return blocks;
 }
 
 /** Builds a human readable name for a request that has not been named yet. */

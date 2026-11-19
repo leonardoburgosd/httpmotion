@@ -100,9 +100,34 @@ export interface ProjectFile {
   requestCount: number;
 }
 
+export type ProjectKind = 'frontend' | 'backend' | 'fullstack' | 'unknown';
+
+/** What HttpMotion found while sniffing the project folder. */
+export interface ProjectStack {
+  kind: ProjectKind;
+  languages: string[];
+  technologies: string[];
+  /** Marker files the detection relied on, e.g. `package.json`. */
+  signals: string[];
+}
+
+export function projectKindLabel(kind: ProjectKind): string {
+  switch (kind) {
+    case 'frontend':
+      return 'Frontend';
+    case 'backend':
+      return 'Backend';
+    case 'fullstack':
+      return 'Frontend + Backend';
+    default:
+      return 'Sin detectar';
+  }
+}
+
 export interface ProjectSummary extends Project {
   fileCount: number;
   requestCount: number;
+  stack: ProjectStack;
 }
 
 export interface DirectoryEntry {

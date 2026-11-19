@@ -12,6 +12,7 @@ import {
   type ProjectSummary,
 } from '@httpmotion/shared';
 
+import { detectStack } from './detect.js';
 import { ValidationError } from './proxy.js';
 
 /** Folders that never contain hand written requests and can be very large. */
@@ -139,12 +140,16 @@ export async function scanProject(rootPath: string): Promise<ProjectFile[]> {
 }
 
 export async function summarizeProject(project: Project): Promise<ProjectSummary> {
-  const files = await scanProject(project.rootPath);
+  const [files, stack] = await Promise.all([
+    scanProject(project.rootPath),
+    detectStack(project.rootPath),
+  ]);
 
   return {
     ...project,
     fileCount: files.length,
     requestCount: files.reduce((total, file) => total + file.requestCount, 0),
+    stack,
   };
 }
 

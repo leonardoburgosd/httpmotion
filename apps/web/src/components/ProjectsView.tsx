@@ -4,9 +4,10 @@ import type {
   ParsedHttpFile,
   ParsedRequest,
   ProjectFile,
+  ProjectStack,
   ProjectSummary,
 } from '@httpmotion/shared';
-import { formatBytes } from '@httpmotion/shared';
+import { formatBytes, projectKindLabel } from '@httpmotion/shared';
 
 import { api } from '../lib/client';
 import { MethodBadge } from './Sidebar';
@@ -23,6 +24,26 @@ interface ProjectsViewProps {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function StackBadges({ stack }: { stack: ProjectStack }) {
+  return (
+    <div className="stack-row">
+      <span className="kind-badge" data-kind={stack.kind}>
+        {projectKindLabel(stack.kind)}
+      </span>
+      {stack.languages.map((language) => (
+        <span key={`lang-${language}`} className="tech-chip">
+          {language}
+        </span>
+      ))}
+      {stack.technologies.map((technology) => (
+        <span key={`tech-${technology}`} className="tech-chip">
+          {technology}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 export function ProjectsView({
@@ -110,6 +131,7 @@ export function ProjectsView({
             <p className="projects-path" title={activeProject.rootPath}>
               {activeProject.rootPath}
             </p>
+            <StackBadges stack={activeProject.stack} />
           </div>
           <button
             type="button"
@@ -225,6 +247,7 @@ export function ProjectsView({
               <span className="project-stats">
                 {project.fileCount} archivos · {project.requestCount} requests
               </span>
+              <StackBadges stack={project.stack} />
             </button>
             <button
               type="button"

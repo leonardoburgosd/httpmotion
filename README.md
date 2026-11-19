@@ -69,6 +69,10 @@ Con la web compilada, la API sirve también el frontend en <http://localhost:400
 - **Proyectos**: vista principal donde eliges una carpeta del sistema; HttpMotion la lee,
   lista sus archivos `.http`, `.rest` y `.https` (hasta 6 niveles, sin `node_modules`,
   `.git`, `dist`…) y abre las requests de esos archivos en el editor.
+- Al añadir un proyecto se detecta su stack (`package.json`, `go.mod`, `requirements.txt`,
+  `pom.xml`, `Cargo.toml`, `*.csproj`, `composer.json`, `Gemfile`, `mix.exs`, `pubspec.yaml`,
+  `index.html`) y se marca como **Frontend**, **Backend** o **Frontend + Backend**, con sus
+  lenguajes y frameworks. También revisa dos niveles para entender monorepos.
 - Historial de las últimas 50 requests (clic para reenviarlas).
 - `Ctrl/Cmd + Enter` para enviar.
 - Timeout de 30 s y respuestas truncadas a 2 MB.

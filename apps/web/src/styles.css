@@ -912,6 +912,53 @@ textarea {
   max-width: 100%;
 }
 
+.stack-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.kind-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.kind-badge[data-kind='frontend'] {
+  color: var(--blue);
+  background: rgba(91, 140, 255, 0.15);
+}
+
+.kind-badge[data-kind='backend'] {
+  color: var(--green);
+  background: rgba(63, 185, 80, 0.15);
+}
+
+.kind-badge[data-kind='fullstack'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.kind-badge[data-kind='unknown'] {
+  color: var(--muted);
+  background: rgba(141, 150, 165, 0.14);
+}
+
+.tech-chip {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--input);
+  color: #b6c0cd;
+  font-size: 10.5px;
+  font-family: var(--mono);
+}
+
 .project-detail {
   flex: 1;
   min-height: 0;

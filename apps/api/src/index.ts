@@ -3,8 +3,15 @@ import path from 'node:path';
 
 import express, { type Request, type RequestHandler, type Response } from 'express';
 
-import { createId, type Collection, type HistoryEntry, type Project } from '@httpmotion/shared';
+import {
+  createId,
+  type AiConfigInput,
+  type Collection,
+  type HistoryEntry,
+  type Project,
+} from '@httpmotion/shared';
 
+import { publicAiConfig, saveAiConfig, testAiConnection } from './ai.js';
 import { ValidationError, executeRequest, normalizeRequest, toSendPayload } from './proxy.js';
 import { guessBaseUrl, scanEndpoints } from './endpoints.js';
 import { assertProjectRoot, listDirectory, listRoots, summarizeProject } from './projects.js';
@@ -260,6 +267,27 @@ app.get(
     const state = await readState();
     const project = findProject(state.projects, param(req, 'projectId'));
     res.json(await scanEndpoints(project.rootPath));
+  }),
+);
+
+app.get(
+  '/api/ai/config',
+  route(async (_req, res) => {
+    res.json(await publicAiConfig());
+  }),
+);
+
+app.put(
+  '/api/ai/config',
+  route(async (req, res) => {
+    res.json(await saveAiConfig((req.body ?? {}) as Partial<AiConfigInput>));
+  }),
+);
+
+app.post(
+  '/api/ai/test',
+  route(async (_req, res) => {
+    res.json(await testAiConnection());
   }),
 );
 

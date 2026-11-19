@@ -13,6 +13,7 @@ import {
   type SendResponse,
 } from '@httpmotion/shared';
 
+import { AiView } from './components/AiView';
 import { ProjectsView } from './components/ProjectsView';
 import { RequestBuilder, type RequestTab } from './components/RequestBuilder';
 import { ResponsePanel } from './components/ResponsePanel';
@@ -25,7 +26,7 @@ interface Selection {
   requestId: string;
 }
 
-type View = 'proyectos' | 'editor';
+type View = 'proyectos' | 'editor' | 'ia';
 
 const UNTITLED = 'Request sin guardar';
 
@@ -329,6 +330,13 @@ export function App() {
           >
             Editor
           </button>
+          <button
+            type="button"
+            className={view === 'ia' ? 'active' : ''}
+            onClick={() => setView('ia')}
+          >
+            IA
+          </button>
         </nav>
         <span className="topbar-spacer" />
         <button
@@ -353,7 +361,11 @@ export function App() {
           onUpdateProject={updateProject}
           onOpenEndpoint={openEndpoint}
         />
-      ) : (
+      ) : null}
+
+      {view === 'ia' ? <AiView /> : null}
+
+      {view === 'editor' ? (
       <div className="layout">
         <Sidebar
           collections={collections}
@@ -385,7 +397,7 @@ export function App() {
           <ResponsePanel response={response} sending={sending} />
         </div>
       </div>
-      )}
+      ) : null}
 
       {saveOpen ? (
         <SaveDialog

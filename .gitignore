@@ -122,5 +122,5 @@ dist-storybook/
 .cache/
 .heft/
 
-# HttpMotion runtime data (collections + history del usuario)
+# HttpMotion runtime data (colecciones, historial, proyectos y clave de IA)
 apps/api/data/

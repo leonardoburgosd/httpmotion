@@ -150,6 +150,71 @@ export interface DirectoryListing {
   directories: DirectoryEntry[];
 }
 
+export type AiProviderId = 'claude' | 'openai' | 'omniroute';
+
+export interface AiProvider {
+  id: AiProviderId;
+  label: string;
+  description: string;
+  defaultBaseUrl: string;
+  defaultModel: string;
+  docsUrl: string;
+}
+
+/** Providers HttpMotion can talk to; all calls happen server-side. */
+export const AI_PROVIDERS: readonly AiProvider[] = [
+  {
+    id: 'claude',
+    label: 'Claude',
+    description: 'API de Anthropic, formato Messages.',
+    defaultBaseUrl: 'https://api.anthropic.com',
+    defaultModel: 'claude-sonnet-4-5',
+    docsUrl: 'https://docs.anthropic.com/en/api/getting-started',
+  },
+  {
+    id: 'openai',
+    label: 'OpenAI',
+    description: 'API de OpenAI, Chat Completions.',
+    defaultBaseUrl: 'https://api.openai.com',
+    defaultModel: 'gpt-5',
+    docsUrl: 'https://platform.openai.com/docs/api-reference/chat',
+  },
+  {
+    id: 'omniroute',
+    label: 'OmniRoute',
+    description: 'Gateway autoalojado compatible con OpenAI (modelo auto).',
+    defaultBaseUrl: 'http://localhost:20128',
+    defaultModel: 'auto',
+    docsUrl: 'https://omniroute.online/',
+  },
+];
+
+/** The browser only sees whether a key is stored, never the key itself. */
+export interface AiConfig {
+  provider: AiProviderId;
+  model: string;
+  baseUrl: string;
+  hasKey: boolean;
+  updatedAt: string | null;
+}
+
+export interface AiConfigInput {
+  provider: AiProviderId;
+  model?: string;
+  baseUrl?: string;
+  /** Empty or omitted keeps the stored key. */
+  apiKey?: string;
+  /** Removes the stored key. */
+  clearKey?: boolean;
+}
+
+export interface AiTestResult {
+  provider: AiProviderId;
+  model: string;
+  latencyMs: number;
+  reply: string;
+}
+
 export interface ParsedRequest {
   name: string;
   method: HttpMethod;

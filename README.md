@@ -80,6 +80,16 @@ Con la web compilada, la API sirve también el frontend en <http://localhost:400
   `pom.xml`, `Cargo.toml`, `*.csproj`, `composer.json`, `Gemfile`, `mix.exs`, `pubspec.yaml`,
   `index.html`) y se marca como **Frontend**, **Backend** o **Frontend + Backend**, con sus
   lenguajes y frameworks. También revisa dos niveles para entender monorepos.
+- **IA**: pestaña propia para configurar el proveedor que usará HttpMotion:
+  - **Claude** (Anthropic, `https://api.anthropic.com`, formato Messages, cabecera
+    `x-api-key`), **OpenAI** (`https://api.openai.com`, Chat Completions) y **OmniRoute**
+    (gateway autoalojado compatible con OpenAI en `http://localhost:20128`, modelo `auto`).
+  - La API key se guarda solo en el API local (`apps/api/data/ai-config.json`, no versionado)
+    y nunca se devuelve al navegador: la web solo sabe si hay una clave guardada.
+  - Modelo y URL base editables (se acepta la base con o sin `/v1`).
+  - **Probar conexión** guarda la configuración y envía un mensaje corto al modelo para
+    verificar clave, URL base y modelo, mostrando la latencia y la respuesta o el error exacto.
+  - Al cambiar de proveedor no se reutiliza la clave del anterior.
 - Historial de las últimas 50 requests (clic para reenviarlas).
 - `Ctrl/Cmd + Enter` para enviar.
 - Timeout de 30 s y respuestas truncadas a 2 MB.
@@ -87,6 +97,7 @@ Con la web compilada, la API sirve también el frontend en <http://localhost:400
 ## Datos
 
 Las colecciones, los proyectos y el historial se guardan en `apps/api/data/store.json` (no versionado).
+La configuración de IA y su clave viven en `apps/api/data/ai-config.json`, también fuera del repo.
 Quitar un proyecto de la vista solo lo olvida: no borra la carpeta del disco.
 Puedes cambiar la carpeta con la variable de entorno `HTTPMOTION_DATA_DIR`.
 

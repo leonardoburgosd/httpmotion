@@ -83,8 +83,9 @@ export function Sidebar({
         <div className="sidebar-body">
           {creating ? (
             <input
-              className="inline-input"
+              // biome-ignore lint/a11y/noAutofocus: el campo aparece solo tras pulsar «+»; el foco inicial es intencional.
               autoFocus
+              className="inline-input"
               placeholder="Nombre de la colección"
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
@@ -110,8 +111,9 @@ export function Sidebar({
               <div className="collection-head">
                 {editingId === collection.id ? (
                   <input
-                    className="inline-input"
+                    // biome-ignore lint/a11y/noAutofocus: el campo sustituye al título al pulsar «Renombrar»; el foco inicial es intencional.
                     autoFocus
+                    className="inline-input"
                     value={editValue}
                     onChange={(event) => setEditValue(event.target.value)}
                     onBlur={() => submitRename(collection)}
@@ -186,6 +188,7 @@ export function Sidebar({
                     >
                       <MethodBadge method={request.method} />
                       <span className="request-item-name">{request.name}</span>
+                      {/* biome-ignore lint/a11y/useSemanticElements: un <button> dentro del botón de la fila sería HTML inválido; el refactor del layout queda como deuda de accesibilidad. */}
                       <span
                         className="icon-button"
                         role="button"

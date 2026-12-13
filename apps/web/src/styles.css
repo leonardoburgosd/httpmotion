@@ -710,7 +710,18 @@ textarea {
   z-index: 20;
 }
 
+/* Botón a pantalla completa detrás del diálogo: cierra con ratón y con teclado. */
+.overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+
 .dialog {
+  position: relative;
   width: min(420px, 100%);
   background: var(--panel);
   border: 1px solid var(--border-strong);

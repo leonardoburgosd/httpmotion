@@ -62,11 +62,13 @@ export function ProjectsView({
 
   const activeProject = projects.find((project) => project.id === activeProjectId) ?? null;
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: al cambiar de proyecto hay que descartar la edición sin guardar aunque la baseUrl sea idéntica.
   useEffect(() => {
     setBaseUrlInput(activeProject?.baseUrl ?? '');
     setBaseUrlError(null);
   }, [activeProjectId, activeProject?.baseUrl]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadToken es la señal explícita para volver a leer los endpoints.
   useEffect(() => {
     if (activeProjectId === null) {
       setEndpoints([]);
@@ -190,9 +192,9 @@ export function ProjectsView({
                   {group.file}
                   <span className="file-meta">{group.items.length}</span>
                 </div>
-                {group.items.map((endpoint, index) => (
+                {group.items.map((endpoint) => (
                   <button
-                    key={`${endpoint.file}-${endpoint.line}-${endpoint.method}-${endpoint.path}-${index}`}
+                    key={`${endpoint.file}-${endpoint.line}-${endpoint.method}-${endpoint.path}-${endpoint.name}`}
                     type="button"
                     className="request-item endpoint-row"
                     title={`${endpoint.name} · ${endpoint.framework}`}

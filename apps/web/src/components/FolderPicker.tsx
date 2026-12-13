@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import type { DirectoryListing } from '@httpmotion/shared';
 
@@ -21,7 +21,7 @@ export function FolderPicker({ onCancel, onSelect }: FolderPickerProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const open = async (targetPath: string) => {
+  const open = useCallback(async (targetPath: string) => {
     setLoading(true);
     setError(null);
 
@@ -34,7 +34,7 @@ export function FolderPicker({ onCancel, onSelect }: FolderPickerProps) {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,7 +58,7 @@ export function FolderPicker({ onCancel, onSelect }: FolderPickerProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [open]);
 
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-label="Elegir carpeta">

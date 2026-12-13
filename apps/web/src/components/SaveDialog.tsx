@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { Collection } from '@httpmotion/shared';
 
@@ -29,6 +29,16 @@ export function SaveDialog({
   );
   const [newCollectionName, setNewCollectionName] = useState('Mis requests');
 
+  // Cerrar con Escape sin depender de que el foco esté dentro del backdrop.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onCancel();
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onCancel]);
+
   const submit = () => {
     const notEmptyName = name.trim() || defaultName;
     const createsCollection = target === NEW_COLLECTION;
@@ -41,12 +51,18 @@ export function SaveDialog({
   };
 
   return (
-    <div className="overlay" role="presentation" onClick={onCancel}>
+    <div className="overlay">
+      <button
+        type="button"
+        className="overlay-backdrop"
+        aria-label="Cerrar"
+        onClick={onCancel}
+      />
       <form
         className="dialog"
         role="dialog"
+        aria-modal="true"
         aria-label="Guardar request"
-        onClick={(event) => event.stopPropagation()}
         onSubmit={(event) => {
           event.preventDefault();
           submit();
@@ -57,7 +73,12 @@ export function SaveDialog({
 
         <label className="dialog-field">
           <span>Nombre</span>
-          <input autoFocus value={name} onChange={(event) => setName(event.target.value)} />
+          <input
+            // biome-ignore lint/a11y/noAutofocus: el diálogo existe para nombrar la request; el foco inicial es intencional.
+            autoFocus
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
         </label>
 
         <label className="dialog-field">

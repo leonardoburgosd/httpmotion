@@ -1,0 +1,16 @@
+{
+  "integration": "opencode",
+  "version": "1.5.0",
+  "installed_at": "2026-12-13T18:39:49.480316+00:00",
+  "files": {
+    ".opencode/commands/speckit.analyze.md": "606426459c17e1e5ce5762c586661e6e69d4840267f00d644023a6f63a8e0840",
+    ".opencode/commands/speckit.clarify.md": "29343961543a1c74c53a4478fe3ffcb8f91af198e3be6a4397133ae76af9e747",
+    ".opencode/commands/speckit.constitution.md": "535ca54a7168c419c10e615a1d35ff61793e9e52f54a95f3a6749591a87f2367",
+    ".opencode/commands/speckit.implement.md": "b2d20952071035a9692ad6f8e17490dc407d84dad590c38b886de758c8e3442c",
+    ".opencode/commands/speckit.converge.md": "8e007cb736c8db328e2ccd9e77e95278285c73c44e68dbfdf099f72ff46aef7b",
+    ".opencode/commands/speckit.plan.md": "38b55a41e3cb03bcd36cfcfbde15b36166923d914aafa363296bc5a6acdacf31",
+    ".opencode/commands/speckit.checklist.md": "e783fff54e7306d4b5df280302ea87ae359bad0755c8fbc84a0ce15cc7fa5b11",
+    ".opencode/commands/speckit.specify.md": "41b250516151aa97f89ccefa170d86f0709fdd2af63da6fcb7cfa7b5b238961c",
+    ".opencode/commands/speckit.tasks.md": "58f0f8fcd317a4d5e7710e81e2f5260faac78e3a174639bc963ac1c0b6f303b2"
+  }
+}

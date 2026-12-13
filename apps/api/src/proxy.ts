@@ -41,10 +41,10 @@ function readKeyValues(value: unknown): KeyValue[] {
   return value.map((item) => {
     const record = asRecord(item);
     return {
-      id: asString(record['id'], crypto.randomUUID()),
-      key: asString(record['key']),
-      value: asString(record['value']),
-      enabled: record['enabled'] !== false,
+      id: asString(record.id, crypto.randomUUID()),
+      key: asString(record.key),
+      value: asString(record.value),
+      enabled: record.enabled !== false,
     };
   });
 }
@@ -54,21 +54,21 @@ const AUTH_MODES: readonly AuthMode[] = ['none', 'bearer', 'basic'];
 
 function readBody(value: unknown): RequestDef['body'] {
   const record = typeof value === 'object' && value !== null ? asRecord(value) : {};
-  const mode = asString(record['mode'], 'none') as BodyMode;
+  const mode = asString(record.mode, 'none') as BodyMode;
   return {
     mode: BODY_MODES.includes(mode) ? mode : 'none',
-    raw: asString(record['raw']),
+    raw: asString(record.raw),
   };
 }
 
 function readAuth(value: unknown): RequestDef['auth'] {
   const record = typeof value === 'object' && value !== null ? asRecord(value) : {};
-  const mode = asString(record['mode'], 'none') as AuthMode;
+  const mode = asString(record.mode, 'none') as AuthMode;
   return {
     mode: AUTH_MODES.includes(mode) ? mode : 'none',
-    token: asString(record['token']),
-    username: asString(record['username']),
-    password: asString(record['password']),
+    token: asString(record.token),
+    username: asString(record.username),
+    password: asString(record.password),
   };
 }
 
@@ -77,14 +77,14 @@ export function normalizeRequest(value: unknown): RequestDef {
   const record = asRecord(value);
 
   return {
-    id: asString(record['id'], crypto.randomUUID()),
-    name: asString(record['name'], 'Nueva request').slice(0, 200) || 'Nueva request',
-    method: readMethod(record['method']),
-    url: asString(record['url']).trim(),
-    params: readKeyValues(record['params']),
-    headers: readKeyValues(record['headers']),
-    body: readBody(record['body']),
-    auth: readAuth(record['auth']),
+    id: asString(record.id, crypto.randomUUID()),
+    name: asString(record.name).trim().slice(0, 200) || 'Nueva request',
+    method: readMethod(record.method),
+    url: asString(record.url).trim(),
+    params: readKeyValues(record.params),
+    headers: readKeyValues(record.headers),
+    body: readBody(record.body),
+    auth: readAuth(record.auth),
   };
 }
 

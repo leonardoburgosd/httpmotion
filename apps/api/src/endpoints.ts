@@ -6,7 +6,6 @@ import {
   isHttpMethod,
   isRequestFile,
   parseHttpFile,
-  type HttpMethod,
   type SourceEndpoint,
 } from '@httpmotion/shared';
 
@@ -145,8 +144,11 @@ function parseCSharp(source: string, file: string): SourceEndpoint[] {
 
   const classes: ClassInfo[] = [];
   const classRegex = /class\s+(\w+)/g;
-  let classMatch: RegExpExecArray | null;
-  while ((classMatch = classRegex.exec(text)) !== null) {
+  for (
+    let classMatch = classRegex.exec(text);
+    classMatch !== null;
+    classMatch = classRegex.exec(text)
+  ) {
     const attributes = attributeRegionBefore(text, classMatch.index);
     classes.push({
       index: classMatch.index,
@@ -165,8 +167,11 @@ function parseCSharp(source: string, file: string): SourceEndpoint[] {
   };
 
   const actionRegex = /\[Http(Get|Post|Put|Patch|Delete|Head|Options)\b\s*(?:\(([^)]*)\))?\s*\]/g;
-  let action: RegExpExecArray | null;
-  while ((action = actionRegex.exec(text)) !== null && endpoints.length < MAX_ENDPOINTS) {
+  for (
+    let action = actionRegex.exec(text);
+    action !== null && endpoints.length < MAX_ENDPOINTS;
+    action = actionRegex.exec(text)
+  ) {
     const verb = (action[1] ?? 'Get').toUpperCase();
     if (!isHttpMethod(verb)) continue;
 
@@ -201,8 +206,11 @@ function parseCSharp(source: string, file: string): SourceEndpoint[] {
   }
 
   const mapRegex = /\.\s*Map(Get|Post|Put|Patch|Delete|Head|Options)\s*\(\s*"([^"]*)"/g;
-  let mapped: RegExpExecArray | null;
-  while ((mapped = mapRegex.exec(text)) !== null && endpoints.length < MAX_ENDPOINTS) {
+  for (
+    let mapped = mapRegex.exec(text);
+    mapped !== null && endpoints.length < MAX_ENDPOINTS;
+    mapped = mapRegex.exec(text)
+  ) {
     const verb = (mapped[1] ?? 'Get').toUpperCase();
     if (!isHttpMethod(verb)) continue;
 
@@ -240,8 +248,11 @@ function parseJavaScript(source: string, file: string): SourceEndpoint[] {
 
   const routeRegex =
     /(?:^|[^\w$.])(?:app|router|server|api|fastify|hono|routes?)\s*\.\s*(get|post|put|patch|delete|head|options)\s*\(\s*['"`]([^'"`\n]+)['"`]/g;
-  let route: RegExpExecArray | null;
-  while ((route = routeRegex.exec(text)) !== null && endpoints.length < MAX_ENDPOINTS) {
+  for (
+    let route = routeRegex.exec(text);
+    route !== null && endpoints.length < MAX_ENDPOINTS;
+    route = routeRegex.exec(text)
+  ) {
     const routePath = route[2] ?? '';
     if (!routePath.startsWith('/')) continue;
 
@@ -266,8 +277,11 @@ function parseJavaScript(source: string, file: string): SourceEndpoint[] {
 
   const controllers: ControllerInfo[] = [];
   const controllerRegex = /@Controller\s*\(\s*(?:['"`]([^'"`]*)['"`])?\s*\)/g;
-  let controllerMatch: RegExpExecArray | null;
-  while ((controllerMatch = controllerRegex.exec(text)) !== null) {
+  for (
+    let controllerMatch = controllerRegex.exec(text);
+    controllerMatch !== null;
+    controllerMatch = controllerRegex.exec(text)
+  ) {
     controllers.push({
       index: controllerMatch.index,
       name: /class\s+(\w+)/.exec(text.slice(controllerMatch.index, controllerMatch.index + 400))?.[1] ?? '',
@@ -284,8 +298,11 @@ function parseJavaScript(source: string, file: string): SourceEndpoint[] {
   };
 
   const nestRegex = /@(Get|Post|Put|Patch|Delete|Head|Options)\s*\(\s*(?:['"`]([^'"`]*)['"`])?\s*\)/g;
-  let nest: RegExpExecArray | null;
-  while ((nest = nestRegex.exec(text)) !== null && endpoints.length < MAX_ENDPOINTS) {
+  for (
+    let nest = nestRegex.exec(text);
+    nest !== null && endpoints.length < MAX_ENDPOINTS;
+    nest = nestRegex.exec(text)
+  ) {
     const owner = controllerAt(nest.index);
     if (!owner) continue;
 

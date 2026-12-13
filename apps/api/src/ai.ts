@@ -159,7 +159,7 @@ function textOf(value: unknown, key: string): string | null {
 
 function errorDetail(payload: unknown, fallback: string): string {
   if (typeof payload === 'object' && payload !== null) {
-    const error = (payload as Record<string, unknown>)['error'];
+    const error = (payload as Record<string, unknown>).error;
     const message = textOf(error, 'message') ?? textOf(payload, 'message');
     if (message) return message;
     if (typeof error === 'string' && error !== '') return error;
@@ -169,7 +169,7 @@ function errorDetail(payload: unknown, fallback: string): string {
 
 function claudeReply(payload: unknown): string {
   if (typeof payload === 'object' && payload !== null) {
-    const content = (payload as Record<string, unknown>)['content'];
+    const content = (payload as Record<string, unknown>).content;
     if (Array.isArray(content)) {
       const parts = content
         .map((part) => (typeof part === 'object' && part !== null ? textOf(part, 'text') : null))
@@ -182,9 +182,9 @@ function claudeReply(payload: unknown): string {
 
 function openAiReply(payload: unknown): string {
   if (typeof payload === 'object' && payload !== null) {
-    const choices = (payload as Record<string, unknown>)['choices'];
+    const choices = (payload as Record<string, unknown>).choices;
     if (Array.isArray(choices) && choices.length > 0) {
-      const message = (choices[0] as Record<string, unknown>)['message'];
+      const message = (choices[0] as Record<string, unknown>).message;
       const content = textOf(message, 'content');
       if (content) return content.trim();
     }

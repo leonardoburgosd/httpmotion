@@ -17,8 +17,8 @@ export const packageRoot = (() => {
   }
 })();
 
-export const dataDir = process.env['HTTPMOTION_DATA_DIR']
-  ? path.resolve(process.env['HTTPMOTION_DATA_DIR'])
+export const dataDir = process.env.HTTPMOTION_DATA_DIR
+  ? path.resolve(process.env.HTTPMOTION_DATA_DIR)
   : path.join(packageRoot, 'data');
 
 const storeFile = path.join(dataDir, 'store.json');

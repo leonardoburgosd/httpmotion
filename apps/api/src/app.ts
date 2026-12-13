@@ -172,7 +172,7 @@ app.get('/api/fs/roots', (_req, res) => {
 app.get(
   '/api/fs',
   route(async (req, res) => {
-    const target = String(req.query['path'] ?? '').trim();
+    const target = String(req.query.path ?? '').trim();
     if (target === '') throw new ValidationError('Indica una carpeta para explorar.');
     res.json(await listDirectory(target));
   }),
@@ -330,8 +330,8 @@ app.post(
 
 // In production the API also serves the built web app. The desktop app points
 // HTTPMOTION_WEB_DIR at its own copy of the Vite build.
-const webDist = process.env['HTTPMOTION_WEB_DIR']
-  ? path.resolve(process.env['HTTPMOTION_WEB_DIR'])
+const webDist = process.env.HTTPMOTION_WEB_DIR
+  ? path.resolve(process.env.HTTPMOTION_WEB_DIR)
   : path.resolve(packageRoot, '..', 'web', 'dist');
 const indexHtml = path.join(webDist, 'index.html');
 

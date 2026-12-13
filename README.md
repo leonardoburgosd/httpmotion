@@ -48,6 +48,29 @@ cd apps/api && rushx dev     # API con recarga automática
 cd apps/web && rushx dev     # Vite dev server
 ```
 
+## Desarrollo guiado por especificaciones (SDD)
+
+El repo usa [GitHub Spec Kit](https://github.com/github/spec-kit) con la integración de
+OpenCode. La constitución y las plantillas viven en `.specify/`; cada feature se documenta en
+`specs/NNN-feature/`.
+
+```bash
+uv tool install specify-cli       # una vez
+specify integration status        # comprueba la integración con OpenCode
+```
+
+Después, en el chat del agente y por cada feature:
+
+```text
+/speckit.specify <descripción>
+/speckit.plan
+/speckit.tasks
+/speckit.implement
+```
+
+Las reglas no negociables están en `.specify/memory/constitution.md` y la guía operativa en
+`AGENTS.md`.
+
 ## Build y uso local
 
 ```bash
@@ -56,6 +79,24 @@ cd apps/api && rushx start
 ```
 
 Con la web compilada, la API sirve también el frontend en <http://localhost:4000>.
+
+## Calidad
+
+Las tres puertas se ejecutan en local y en CI:
+
+```bash
+rush build           # tipos + bundle de API, web y escritorio
+rush test            # Vitest (shared, api, web)
+rush lint            # Biome
+```
+
+- `rush test` ejecuta los `*.test.ts(x)` de cada proyecto; los nombres incluyen el criterio
+  que cubren (`[AC-001] ...`).
+- `rush lint` usa Biome con el preset `recommended`. Las excepciones puntuales se marcan con
+  `// biome-ignore <regla>: motivo` junto al código, nunca desactivando la regla en global.
+- Biome escribe su resumen en stderr; por eso `test`/`lint` declaran
+  `allowWarningsInSuccessfulBuild` en `common/config/rush/command-line.json`. Un fallo real
+  sigue devolviendo código de salida distinto de cero.
 
 ## Instalador para Windows
 

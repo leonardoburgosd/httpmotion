@@ -1,0 +1,33 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "files": {
+    "includes": [
+      "**/*.ts",
+      "**/*.tsx",
+      "**/*.js",
+      "**/*.mjs",
+      "**/*.cjs",
+      "!**/node_modules/**",
+      "!**/dist/**",
+      "!**/release/**",
+      "!apps/desktop/web/**",
+      "!apps/desktop/api.cjs",
+      "!common/scripts/install-run*.js",
+      "!common/temp/**",
+      "!.specify/**",
+      "!.opencode/**"
+    ]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  }
+}

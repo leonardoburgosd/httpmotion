@@ -23,3 +23,9 @@ jobs:
 
       - name: Rush build
         run: node common/scripts/install-run-rush.js build --verbose
+
+      - name: Rush test
+        run: node common/scripts/install-run-rush.js test --verbose
+
+      - name: Rush lint
+        run: node common/scripts/install-run-rush.js lint --verbose

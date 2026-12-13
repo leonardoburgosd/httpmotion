@@ -8,9 +8,11 @@
   "main": "main.cjs",
   "scripts": {
     "build": "node scripts/prepare.mjs",
-    "installer": "node scripts/prepare.mjs && electron-builder --win nsis --x64"
+    "installer": "node scripts/prepare.mjs && electron-builder --win nsis --x64",
+    "lint": "biome lint ."
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
     "@httpmotion/api": "workspace:*",
     "@httpmotion/web": "workspace:*",
     "electron": "^38.0.0",

@@ -10,16 +10,29 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./schemas": {
+      "types": "./dist/schemas.d.ts",
+      "default": "./dist/schemas.js"
     }
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput"
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint": "biome lint ."
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "typescript": "~5.9.3"
+    "@biomejs/biome": "^2.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "typescript": "~5.9.3",
+    "vitest": "^5.1.2"
   }
 }

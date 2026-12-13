@@ -98,6 +98,10 @@ jspm_packages/
 !.vscode/tasks.json
 !.vscode/launch.json
 
+# Python cache from Spec Kit scripts
+__pycache__/
+*.pyc
+
 # Rush temporary files
 common/deploy/
 common/temp/

@@ -20,6 +20,29 @@
       "shellCommand": "node common/scripts/dev.cjs"
     },
 
+    {
+      "commandKind": "bulk",
+      "name": "test",
+      "summary": "Ejecuta las pruebas de cada proyecto",
+      "description": "Ejecuta 'rushx test' en los proyectos que tengan el script definido. Pensado para ejecutarse después de 'rush build'.",
+      "enableParallelism": true,
+      "ignoreMissingScript": true,
+      // Vitest y Biome escriben progreso en stderr; eso no debe romper la compilación.
+      "allowWarningsInSuccessfulBuild": true
+    },
+
+    {
+      "commandKind": "bulk",
+      "name": "lint",
+      "summary": "Ejecuta el linter en cada proyecto",
+      "description": "Ejecuta 'rushx lint' con Biome en los proyectos que tengan el script definido.",
+      "enableParallelism": true,
+      "ignoreMissingScript": true,
+      // Biome imprime el resumen ("Checked N files") en stderr; los diagnósticos reales
+      // siguen devolviendo código de salida distinto de cero.
+      "allowWarningsInSuccessfulBuild": true
+    },
+
     // {
     //   /**
     //    * (Required) Determines the type of custom command.

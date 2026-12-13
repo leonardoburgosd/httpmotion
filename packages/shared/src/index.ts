@@ -321,10 +321,10 @@ export function composeRequest(request: SendRequestPayload): ComposedRequest {
     Object.keys(headers).some((key) => key.toLowerCase() === name.toLowerCase());
 
   if (request.auth.mode === 'bearer' && request.auth.token !== '' && !hasHeader('authorization')) {
-    headers['Authorization'] = `Bearer ${request.auth.token.trim()}`;
+    headers.Authorization = `Bearer ${request.auth.token.trim()}`;
   }
   if (request.auth.mode === 'basic' && !hasHeader('authorization')) {
-    headers['Authorization'] = `Basic ${toBase64(
+    headers.Authorization = `Basic ${toBase64(
       `${request.auth.username}:${request.auth.password}`,
     )}`;
   }
@@ -418,9 +418,9 @@ export function parseHttpFile(content: string): ParsedRequest[] {
     const match = /^(?:(?<method>[A-Za-z]+)\s+)?(?<url>\S.*)$/.exec(requestLine);
     if (!match?.groups) continue;
 
-    const rawMethod = (match.groups['method'] ?? 'GET').toUpperCase();
+    const rawMethod = (match.groups.method ?? 'GET').toUpperCase();
     const method = isHttpMethod(rawMethod) ? rawMethod : 'GET';
-    const url = (match.groups['url'] ?? '').trim();
+    const url = (match.groups.url ?? '').trim();
     if (url === '') continue;
 
     index += 1;

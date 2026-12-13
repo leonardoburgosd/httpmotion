@@ -12,7 +12,7 @@ if (!gotLock) {
   let runningApi = null;
   let mainWindow = null;
 
-  function openWindow(url) {
+  const openWindow = (url) => {
     mainWindow = new BrowserWindow({
       width: 1380,
       height: 900,
@@ -48,7 +48,7 @@ if (!gotLock) {
     });
 
     void mainWindow.loadURL(url);
-  }
+  };
 
   app.on('second-instance', () => {
     if (!mainWindow) return;
@@ -71,7 +71,7 @@ if (!gotLock) {
       console.error(error);
       dialog.showErrorBox(
         'HttpMotion no pudo arrancar',
-        error && error.stack ? error.stack : String(error),
+        error?.stack ? error.stack : String(error),
       );
       app.quit();
     }

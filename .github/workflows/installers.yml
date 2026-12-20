@@ -1,0 +1,121 @@
+name: Installers
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  check-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Validate tag against package version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          TAG_VERSION="${TAG#v}"
+          PKG_VERSION="$(node -p "require('./apps/desktop/package.json').version")"
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "La etiqueta v${TAG_VERSION} no coincide con la versión ${PKG_VERSION} de apps/desktop/package.json." >&2
+            exit 1
+          fi
+
+  build:
+    needs: check-tag
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+          - os: ubuntu-latest
+            platform: linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Rush install
+        run: node common/scripts/install-run-rush.js install
+
+      - name: Rush build
+        run: node common/scripts/install-run-rush.js build --verbose
+
+      - name: Linux build dependencies
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y libarchive-tools rpm
+
+      - name: Generate installers
+        working-directory: apps/desktop
+        run: node scripts/installers.mjs
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: echo "version=$(node -p "require('./apps/desktop/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload platform installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.platform }}
+          path: installers/
+          if-no-files-found: error
+
+  collect:
+    needs: [check-tag, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: echo "version=$(node -p "require('./apps/desktop/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Download Windows installers
+        uses: actions/download-artifact@v4
+        with:
+          name: installers-windows
+          path: downloaded/windows
+
+      - name: Download Linux installers
+        uses: actions/download-artifact@v4
+        with:
+          name: installers-linux
+          path: downloaded/linux
+
+      - name: Merge and verify installers
+        shell: bash
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          TARGET="installers/${VERSION}"
+          mkdir -p "$TARGET"
+          cp -R "downloaded/windows/${VERSION}/." "$TARGET/"
+          cp -R "downloaded/linux/${VERSION}/." "$TARGET/"
+          node apps/desktop/scripts/merge-installers.mjs --version "$VERSION" --dir "$TARGET"
+
+      - name: Upload combined installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: HttpMotion-installers-${{ steps.version.outputs.version }}
+          path: installers/${{ steps.version.outputs.version }}
+          if-no-files-found: error

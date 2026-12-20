@@ -68,8 +68,9 @@ Después, en el chat del agente y por cada feature:
 /speckit.implement
 ```
 
-Las reglas no negociables están en `.specify/memory/constitution.md` y la guía operativa en
-`AGENTS.md`.
+Las reglas no negociables están en `.specify/memory/constitution.md`, la guía operativa en
+`AGENTS.md` y el flujo de entrega (actualizaciones precompiladas e instaladores por sistema)
+en [`docs/flujo-implementacion.md`](docs/flujo-implementacion.md).
 
 ## Build y uso local
 
@@ -98,24 +99,36 @@ rush lint            # Biome
   `allowWarningsInSuccessfulBuild` en `common/config/rush/command-line.json`. Un fallo real
   sigue devolviendo código de salida distinto de cero.
 
-## Instalador para Windows
+## Instaladores (Windows y Linux)
 
-`apps/desktop` envuelve el API y la web en Electron y los empaqueta en un instalador NSIS:
+`apps/desktop` envuelve el API y la web en Electron y genera los instaladores de la plataforma
+actual en `installers/<versión>/`:
 
 ```bash
-npx rush build
-cd apps/desktop && npx rushx installer
+rush build
+cd apps/desktop && rushx installers
 ```
 
-El resultado queda en `apps/desktop/release/HttpMotion-Setup-0.1.0.exe` (~98 MB). El instalador
-crea accesos en el escritorio y el menú Inicio, no necesita Node.js y guarda los datos en
-`%APPDATA%\HttpMotion\data` (colecciones, historial, proyectos y `ai-config.json`).
+- En Windows crea `installers/<versión>/HttpMotion-Setup-<versión>.exe` (NSIS x64).
+- En Linux crea `installers/<versión>/HttpMotion-<versión>-x64.AppImage` y
+  `installers/<versión>/HttpMotion-<versión>-amd64.deb`.
+- Junto a los instaladores se generan `SHA256SUMS.txt` e `installers.json` con versión, commit,
+  fecha, tamaño y hash de cada archivo.
+
+La versión sale de `apps/desktop/package.json`; `installers/` está ignorada por Git. El comando
+solo compila la plataforma en la que se ejecuta: para tener Windows y Linux en la misma carpeta,
+usa el workflow **Installers** de GitHub Actions (manual o tag `vX.Y.Z`, que debe coincidir con
+la versión de `apps/desktop/package.json`) y descarga el artefacto
+`HttpMotion-installers-X.Y.Z`.
+
+Los instaladores no necesitan Node.js en la máquina destino. El instalador de Windows crea
+accesos directos en el escritorio y el menú Inicio y guarda los datos en
+`%APPDATA%\HttpMotion\data`; en Linux los datos viven en `~/.config/HttpMotion/data`. El
+instalador no está firmado: Windows SmartScreen puede pedir confirmación la primera vez.
 
 La app empaquetada arranca el API en `127.0.0.1` sobre un puerto libre y abre una ventana que
 carga esa URL; el servidor se cierra al salir. El API se compila con esbuild en un único
 `api.cjs` (Express incluido), así que el instalador no depende de `node_modules`.
-
-El instalador no está firmado: Windows SmartScreen puede pedir confirmación la primera vez.
 
 ## Funcionalidad
 

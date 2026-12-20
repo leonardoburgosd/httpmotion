@@ -139,10 +139,6 @@ export function AiView() {
       <div className="projects-head">
         <div className="projects-head-text">
           <h1>IA</h1>
-          <p className="projects-path">
-            Elige el proveedor que usará HttpMotion. Las llamadas salen del API local, así que la
-            clave nunca llega al navegador ni a otros equipos.
-          </p>
         </div>
       </div>
 
@@ -163,7 +159,6 @@ export function AiView() {
                 <span className="ai-provider-name">{option.label}</span>
                 <span className="ai-chip">{active ? 'activo' : option.defaultModel}</span>
               </span>
-              <span className="ai-provider-desc">{option.description}</span>
               <span className="ai-provider-url">{option.defaultBaseUrl}</span>
             </button>
           );
@@ -198,11 +193,6 @@ export function AiView() {
               </button>
             ) : null}
           </div>
-          <small>
-            {provider === 'omniroute'
-              ? 'La clave se genera en el dashboard de OmniRoute (localhost:20128).'
-              : `Se guarda en apps/api/data/ai-config.json y solo la usa el API local.`}
-          </small>
         </label>
 
         <label className="ai-field">
@@ -213,11 +203,6 @@ export function AiView() {
             placeholder={info.defaultModel}
             onChange={(event) => setModel(event.target.value)}
           />
-          <small>
-            {provider === 'omniroute'
-              ? 'Acepta alias del gateway como auto, auto/best-coding o provider/modelo.'
-              : `Por defecto ${info.defaultModel}.`}
-          </small>
         </label>
 
         <label className="ai-field">
@@ -228,13 +213,7 @@ export function AiView() {
             placeholder={info.defaultBaseUrl}
             onChange={(event) => setBaseUrl(event.target.value)}
           />
-          <small>
-            {provider === 'claude'
-              ? 'Sin /v1; el API añade /v1/messages.'
-              : provider === 'openai'
-                ? 'Sin /v1; el API añade /v1/chat/completions.'
-                : `El gateway por defecto es http://localhost:20128 (sin /v1).`}
-          </small>
+          {provider !== 'omniroute' ? <small>Sin /v1</small> : null}
         </label>
 
         <div className="ai-actions">
@@ -262,12 +241,6 @@ export function AiView() {
         {status !== null ? (
           <p className={status.kind === 'ok' ? 'ai-status ok' : 'ai-status error'}>{status.text}</p>
         ) : null}
-
-        <p className="ai-note">
-          Probar conexión envía un mensaje corto al modelo y requiere una API key guardada. La
-          configuración se guarda en <code>apps/api/data/ai-config.json</code>, fuera del control de
-          versiones.
-        </p>
       </div>
     </section>
   );

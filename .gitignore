@@ -133,3 +133,10 @@ apps/api/data/
 apps/desktop/api.cjs
 apps/desktop/web/
 apps/desktop/release/
+apps/desktop/build-info.json
+installers/
+updates/.files-tmp-*/
+
+.freebuff
+.opencode
+

@@ -32,7 +32,7 @@ describe('ResponsePanel', () => {
   it('shows the empty state before sending', () => {
     render(<ResponsePanel response={null} sending={false} />);
 
-    expect(screen.getByText(/Aún no hay respuesta/)).toBeInTheDocument();
+    expect(screen.getByText('Sin respuesta todavía.')).toBeInTheDocument();
   });
 
   it('shows the error state when the proxy fails', () => {

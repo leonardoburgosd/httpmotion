@@ -100,15 +100,7 @@ export function ResponsePanel({ response, sending }: ResponsePanelProps) {
       {!sending && errorMessage ? <div className="response-error">{errorMessage}</div> : null}
 
       {!sending && !response ? (
-        <div className="response-empty">
-          <div>
-            Aún no hay respuesta.
-            <br />
-            Escribe una URL y pulsa <strong>Enviar</strong> (o Ctrl/Cmd + Enter).
-            <br />
-            El proxy local ejecuta la request, así que no te bloquea el CORS.
-          </div>
-        </div>
+        <div className="response-empty">Sin respuesta todavía.</div>
       ) : null}
 
       {!sending && result && tab === 'body' ? (
@@ -122,7 +114,7 @@ export function ResponsePanel({ response, sending }: ResponsePanelProps) {
           {headerEntries.length === 0 ? (
             <div>
               <span className="header-key">—</span>
-              <span className="header-value">La respuesta no trae headers.</span>
+              <span className="header-value">Sin headers.</span>
             </div>
           ) : (
             headerEntries.map(([key, value]) => (

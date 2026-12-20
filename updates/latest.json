@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "commit": "3e2dcf228ff7e399d2a4d80a682b59023e4eb8df",
+  "version": "0.1.0",
+  "publishedAt": "2026-12-20T22:39:48.231Z",
+  "notes": "Actualización del commit 3e2dcf2",
+  "files": [
+    {
+      "path": "api.cjs",
+      "sha256": "3bc62f5b3da4e460daf6e21361e1db544d8d6789589c26b95f3ef0f1ff24a94b",
+      "size": 1254498
+    },
+    {
+      "path": "build-info.json",
+      "sha256": "3a1957530b98814ddb4d13b19a2773a533d4d268d9d1cf8f8cf90aba2d2b5c91",
+      "size": 122
+    },
+    {
+      "path": "main.cjs",
+      "sha256": "15dba53d356f94a012df482d585118aa8ee671d8fb0859c7f0c1e762a6c1a9d3",
+      "size": 20176
+    },
+    {
+      "path": "preload.cjs",
+      "sha256": "11ff1e07b1173104c9f09db029fed9de2f6d7a0788d9f4e319fbe02db7b0a02a",
+      "size": 2831
+    },
+    {
+      "path": "web/assets/index-Bmy3mH93.js",
+      "sha256": "0e67260e1d1f442efeb2d701fee0a4e2921d6ba3e68fa61e4e5065b4977e5edc",
+      "size": 259343
+    },
+    {
+      "path": "web/assets/index-CD9chPBu.css",
+      "sha256": "f30abefdf44b9cc30a0319151b2581db2423e2e3ee3a4e37f6f71c27cb54ac05",
+      "size": 19809
+    },
+    {
+      "path": "web/fonts/Montserrat-OFL.txt",
+      "sha256": "8b7141c03fa4f8d44e6345d5d4931709290f0f67875e452e95ac1fd3a027802e",
+      "size": 4400
+    },
+    {
+      "path": "web/fonts/Montserrat-Variable.woff2",
+      "sha256": "06b16db7a969135d48d38c49183be7fb88d4452e2a3011957c7851941f4e4879",
+      "size": 37956
+    },
+    {
+      "path": "web/icon.png",
+      "sha256": "76a0f9785cc785986bfe5b2b11ff136af484dbdc48c723857470bfa72d0db9c4",
+      "size": 30154
+    },
+    {
+      "path": "web/index.html",
+      "sha256": "556eda8325d6dca89ba9b5bfae64bc815be53672cbb6e073027654160f8b78dc",
+      "size": 594
+    }
+  ]
+}

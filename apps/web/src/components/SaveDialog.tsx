@@ -69,7 +69,6 @@ export function SaveDialog({
         }}
       >
         <h2>Guardar request</h2>
-        <p>Dale un nombre y elige la colección donde quieres archivarla.</p>
 
         <label className="dialog-field">
           <span>Nombre</span>

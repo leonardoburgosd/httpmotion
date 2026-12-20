@@ -194,13 +194,7 @@ export function RequestBuilder({
               }
             />
 
-            <p className="editor-hint">
-              {draft.body.mode === 'none'
-                ? 'El cuerpo se omite. GET y HEAD nunca envían body.'
-                : draft.body.mode === 'form'
-                  ? 'Una línea por par: clave=valor. Se envía como application/x-www-form-urlencoded.'
-                  : 'El Content-Type se rellena automáticamente si no lo defines en Headers.'}
-            </p>
+            {draft.body.mode === 'form' ? <p className="editor-hint">clave=valor</p> : null}
           </div>
         ) : null}
 
@@ -257,11 +251,6 @@ export function RequestBuilder({
               </>
             ) : null}
 
-            <p className="editor-hint" style={{ margin: 0 }}>
-              {draft.auth.mode === 'none'
-                ? 'Sin credenciales automáticas.'
-                : 'Se añade el header Authorization si no lo definiste manualmente en Headers.'}
-            </p>
           </div>
         ) : null}
       </div>

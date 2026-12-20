@@ -229,6 +229,168 @@ export interface AppState {
   projects: Project[];
 }
 
+/** Estado de la ventana principal que el escritorio informa a la web. */
+export interface DesktopWindowState {
+  maximized: boolean;
+  fullscreen: boolean;
+  focused: boolean;
+}
+
+/** API acotada que la web usa para pedir acciones de ventana en Electron. */
+export interface DesktopBridge {
+  minimize(): void;
+  toggleMaximize(): void;
+  close(): void;
+  isMaximized(): Promise<boolean>;
+  onWindowStateChange(callback: (state: DesktopWindowState) => void): () => void;
+}
+
+/** Información de compilación de la app instalada (build-info.json). */
+export interface BuildInfo {
+  version: string;
+  commit: string;
+  builtAt?: string;
+}
+
+export interface UpdateFile {
+  path: string;
+  sha256: string;
+  size: number;
+}
+
+export interface UpdateManifest {
+  schema: 1;
+  commit: string;
+  version: string;
+  publishedAt: string;
+  notes: string;
+  files: UpdateFile[];
+}
+
+export type UpdatePhase =
+  | 'checking'
+  | 'idle'
+  | 'available'
+  | 'downloading'
+  | 'applying'
+  | 'installed'
+  | 'error';
+
+export interface UpdateState {
+  phase: UpdatePhase;
+  available: { commit: string; version: string; notes: string } | null;
+  progress: { done: number; total: number } | null;
+  error: string | null;
+}
+
+/** API acotada que la web usa para gestionar actualizaciones en Electron. */
+export interface UpdateBridge {
+  getState(): Promise<UpdateState>;
+  check(): Promise<UpdateState>;
+  install(): Promise<{ ok: boolean; error?: string }>;
+  onStateChange(callback: (state: UpdateState) => void): () => void;
+}
+
+export const UPDATE_REPOSITORY_BASE = 'https://raw.githubusercontent.com/leonardoburgosd/httpmotion/';
+
+export const UPDATE_LIMITS = {
+  maxFiles: 400,
+  maxFileBytes: 10 * 1024 * 1024,
+  maxTotalBytes: 20 * 1024 * 1024,
+  maxNotes: 200,
+} as const;
+
+const UPDATE_ALLOWED_FILES: readonly string[] = [
+  'main.cjs',
+  'preload.cjs',
+  'api.cjs',
+  'build-info.json',
+];
+
+const COMMIT_PATTERN = /^[0-9a-f]{40}$/;
+const SHA256_PATTERN = /^[0-9a-f]{64}$/;
+const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/;
+
+/** Solo se aceptan URLs HTTPS del repositorio oficial, en `main` o en un commit fijado. */
+export function validUpdateUrl(url: string): boolean {
+  if (typeof url !== 'string' || /\s/.test(url)) return false;
+  if (!url.startsWith(UPDATE_REPOSITORY_BASE)) return false;
+  const rest = url.slice(UPDATE_REPOSITORY_BASE.length);
+  if (rest.startsWith('main/')) return true;
+  return /^[0-9a-f]{40}\//.test(rest);
+}
+
+/** Rutas que el actualizador puede reemplazar o borrar dentro de la carpeta de la app. */
+export function isAllowedUpdatePath(path: string): boolean {
+  if (typeof path !== 'string' || path === '') return false;
+  if (path.includes('\0') || path.includes('\\') || path.includes('..')) return false;
+  if (path.startsWith('/')) return false;
+  if (UPDATE_ALLOWED_FILES.includes(path)) return true;
+  if (!path.startsWith('web/')) return false;
+  const rest = path.slice(4);
+  if (rest === '') return false;
+  const segments = rest.split('/');
+  return segments.every((segment) => segment !== '' && segment !== '.' && segment !== '..');
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Valida un manifiesto de actualización campo a campo; devuelve null si no es válido. */
+export function parseUpdateManifest(value: unknown): UpdateManifest | null {
+  if (!isRecord(value)) return null;
+  if (value.schema !== 1) return null;
+  if (typeof value.commit !== 'string' || !COMMIT_PATTERN.test(value.commit)) return null;
+  if (typeof value.version !== 'string' || !VERSION_PATTERN.test(value.version)) return null;
+  if (typeof value.publishedAt !== 'string' || Number.isNaN(new Date(value.publishedAt).getTime())) {
+    return null;
+  }
+  if (typeof value.notes !== 'string' || value.notes.length > UPDATE_LIMITS.maxNotes) return null;
+  if (!Array.isArray(value.files)) return null;
+  if (value.files.length < 1 || value.files.length > UPDATE_LIMITS.maxFiles) return null;
+
+  const files: UpdateFile[] = [];
+  const seen = new Set<string>();
+  let totalBytes = 0;
+
+  for (const entry of value.files as unknown[]) {
+    if (!isRecord(entry)) return null;
+    const filePath = entry.path;
+    const sha256 = entry.sha256;
+    const size = entry.size;
+
+    if (typeof filePath !== 'string' || !isAllowedUpdatePath(filePath) || seen.has(filePath)) {
+      return null;
+    }
+    if (typeof sha256 !== 'string' || !SHA256_PATTERN.test(sha256)) return null;
+    if (typeof size !== 'number' || !Number.isInteger(size) || size < 0) return null;
+    if (size > UPDATE_LIMITS.maxFileBytes) return null;
+    totalBytes += size;
+    if (totalBytes > UPDATE_LIMITS.maxTotalBytes) return null;
+
+    seen.add(filePath);
+    files.push({ path: filePath, sha256, size });
+  }
+
+  return {
+    schema: 1,
+    commit: value.commit,
+    version: value.version,
+    publishedAt: value.publishedAt,
+    notes: value.notes,
+    files,
+  };
+}
+
+/** Devuelve solo los archivos que faltan localmente o cuyo hash no coincide. */
+export function diffUpdateFiles(
+  manifest: UpdateManifest,
+  localHashes: Record<string, string | null>,
+): UpdateFile[] {
+  return manifest.files.filter((file) => localHashes[file.path] !== file.sha256);
+}
+
 export const HISTORY_LIMIT = 50;
 
 export function createId(): string {

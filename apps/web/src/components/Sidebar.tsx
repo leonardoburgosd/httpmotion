@@ -101,9 +101,7 @@ export function Sidebar({
           ) : null}
 
           {collections.length === 0 && !creating ? (
-            <p className="empty-hint">
-              Crea una colección (+) y guarda tus requests para reutilizarlas después.
-            </p>
+            <p className="empty-hint">Sin colecciones.</p>
           ) : null}
 
           {collections.map((collection) => (
@@ -230,7 +228,7 @@ export function Sidebar({
 
         <div className="sidebar-body">
           {history.length === 0 ? (
-            <p className="empty-hint">Aquí aparecerán las últimas requests que envíes.</p>
+            <p className="empty-hint">Sin historial.</p>
           ) : (
             history.map((entry) => (
               <button

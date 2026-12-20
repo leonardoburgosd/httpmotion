@@ -5,6 +5,7 @@ import {
   createKeyValuePair,
   suggestRequestName,
   type Collection,
+  type DesktopWindowState,
   type HistoryEntry,
   type ProjectSummary,
   type RequestDef,
@@ -19,14 +20,14 @@ import { RequestBuilder, type RequestTab } from './components/RequestBuilder';
 import { ResponsePanel } from './components/ResponsePanel';
 import { SaveDialog } from './components/SaveDialog';
 import { Sidebar } from './components/Sidebar';
+import { INITIAL_WINDOW_STATE, TitleBar, type View } from './components/TitleBar';
 import { api } from './lib/client';
+import { getDesktopBridge } from './lib/desktop';
 
 interface Selection {
   collectionId: string;
   requestId: string;
 }
-
-type View = 'proyectos' | 'editor' | 'ia';
 
 const UNTITLED = 'Request sin guardar';
 
@@ -52,6 +53,17 @@ export function App() {
   const [activeTab, setActiveTab] = useState<RequestTab>('params');
   const [error, setError] = useState<string | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [windowState, setWindowState] = useState<DesktopWindowState | null>(() =>
+    getDesktopBridge() ? INITIAL_WINDOW_STATE : null,
+  );
+
+  const windowMode = windowState
+    ? windowState.fullscreen
+      ? 'fullscreen'
+      : windowState.maximized
+        ? 'maximized'
+        : 'restored'
+    : undefined;
 
   const refresh = useCallback(async () => {
     const state = await api.state();
@@ -308,48 +320,20 @@ export function App() {
   const dirty = savedSnapshot !== null && JSON.stringify(draft) !== savedSnapshot;
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">⇄</span>
-          HttpMotion
-        </div>
-        <span className="brand-sub">Cliente HTTP para probar endpoints</span>
-        <nav className="view-nav">
-          <button
-            type="button"
-            className={view === 'proyectos' ? 'active' : ''}
-            onClick={() => setView('proyectos')}
-          >
-            Proyectos
-          </button>
-          <button
-            type="button"
-            className={view === 'editor' ? 'active' : ''}
-            onClick={() => setView('editor')}
-          >
-            Editor
-          </button>
-          <button
-            type="button"
-            className={view === 'ia' ? 'active' : ''}
-            onClick={() => setView('ia')}
-          >
-            IA
-          </button>
-        </nav>
-        <span className="topbar-spacer" />
-        <button
-          type="button"
-          className="button secondary"
-          onClick={() => {
-            startNewRequest();
-            setView('editor');
-          }}
-        >
-          + Nueva request
-        </button>
-      </header>
+    <div
+      className="app"
+      data-window-state={windowMode}
+      data-focused={windowState ? (windowState.focused ? 'true' : 'false') : undefined}
+    >
+      <TitleBar
+        view={view}
+        onViewChange={setView}
+        onNewRequest={() => {
+          startNewRequest();
+          setView('editor');
+        }}
+        onWindowStateChange={setWindowState}
+      />
 
       {view === 'proyectos' ? (
         <ProjectsView

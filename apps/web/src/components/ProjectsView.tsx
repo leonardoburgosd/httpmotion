@@ -179,11 +179,7 @@ export function ProjectsView({
             {endpointsLoading ? <p className="empty-hint">Buscando endpoints en el código…</p> : null}
             {endpointsError !== null ? <p className="error-text">{endpointsError}</p> : null}
             {!endpointsLoading && endpointsError === null && endpoints.length === 0 ? (
-              <p className="empty-hint">
-                No se han encontrado endpoints en archivos <code>.cs</code>, <code>.ts</code> o{' '}
-                <code>.js</code> (controllers <code>[HttpGet]</code>, <code>MapGet</code>,{' '}
-                <code>app.get</code>, <code>router.post</code>, <code>@Get</code>…).
-              </p>
+              <p className="empty-hint">Sin endpoints.</p>
             ) : null}
 
             {groups.map((group) => (
@@ -221,10 +217,6 @@ export function ProjectsView({
       <div className="projects-head">
         <div className="projects-head-text">
           <h1>Proyectos</h1>
-          <p className="projects-path">
-            Endpoints encontrados en código (<code>.cs</code>, <code>.ts</code>, <code>.js</code>) o
-            en archivos <code>.http</code>.
-          </p>
         </div>
         <button type="button" className="button" onClick={() => setPickerOpen(true)}>
           + Añadir proyecto
@@ -237,10 +229,6 @@ export function ProjectsView({
       {!loading && projects.length === 0 ? (
         <div className="projects-empty">
           <h2>Todavía no hay proyectos</h2>
-          <p>
-            Elige una carpeta y HttpMotion leerá los endpoints de su código (.cs, .ts, .js) para
-            abrirlos como requests configurables.
-          </p>
           <button type="button" className="button" onClick={() => setPickerOpen(true)}>
             Elegir carpeta
           </button>

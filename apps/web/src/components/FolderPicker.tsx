@@ -117,7 +117,7 @@ export function FolderPicker({ onCancel, onSelect }: FolderPickerProps) {
           {!loading && error !== null ? <p className="error-text">{error}</p> : null}
 
           {!loading && listing !== null && listing.directories.length === 0 ? (
-            <p className="empty-hint">Esta carpeta no tiene subcarpetas.</p>
+            <p className="empty-hint">Sin subcarpetas.</p>
           ) : null}
 
           {!loading

@@ -1,13 +1,7 @@
-import {
-  HTTP_METHODS,
-  type AuthMode,
-  type BodyMode,
-  type HttpMethod,
-  type KeyValue,
-  type RequestDef,
-} from '@httpmotion/shared';
+import type { AuthMode, BodyMode, KeyValue, RequestDef } from '@httpmotion/shared';
 
 import { KeyValueEditor } from './KeyValueEditor';
+import { MethodSelect } from './MethodSelect';
 
 export type RequestTab = 'params' | 'headers' | 'body' | 'auth';
 
@@ -66,18 +60,7 @@ export function RequestBuilder({
   return (
     <section className="request-pane">
       <div className="request-bar">
-        <select
-          className="method-select"
-          value={draft.method}
-          onChange={(event) => onChange({ method: event.target.value as HttpMethod })}
-          aria-label="Método HTTP"
-        >
-          {HTTP_METHODS.map((method) => (
-            <option key={method} value={method}>
-              {method}
-            </option>
-          ))}
-        </select>
+        <MethodSelect value={draft.method} onChange={(method) => onChange({ method })} />
 
         <input
           className="url-input"

@@ -135,6 +135,13 @@ compilación y comprobar que `pack-update` falla sin tocar `updates/`.
 
 ---
 
+## Nota de la spec 010 (verificación de actualizaciones)
+
+La regla de CI de `T018` y `T023` (`latest.json.commit === GITHUB_SHA`) quedó corregida por la
+spec 010: CI acepta el commit actual o un ancestro (`fetch-depth: 0`) y exige que
+`updates/files/**` coincida con la compilación actual de `apps/desktop`. El mensaje de error no
+cambia; los detalles están en `specs/010-desktop-ci-fix/spec.md`.
+
 ## Trazabilidad AC → tarea → prueba
 
 | AC | Requisito | Tarea(s) | Prueba automatizada | Verificación manual |

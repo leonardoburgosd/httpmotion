@@ -39,6 +39,10 @@
   de la constitución): nombra rutas de assets, `BrowserWindow.icon`, `electron-builder` y el
   componente `BrandIcon` porque son los contratos del feature. No se tocan `store.json` ni
   endpoints del API.
-- Trazabilidad verificada: `FR-001` … `FR-012` aparecen todos en la tabla `Traceability` con al
-  menos un `AC-*` y un nombre de prueba; los 11 criterios están cubiertos.
-- Lista para `/speckit.clarify` (opcional) o `/speckit.plan`.
+- Trazabilidad verificada: `FR-001` … `FR-013` aparecen todos en la tabla `Traceability` con al
+  menos un `AC-*` y un nombre de prueba; los 12 criterios (`AC-001` a `AC-012`) están
+  cubiertos.
+- Revisión 2026-12-20: icono de cabecera a 36 × 36 px (+50 %), iconos de sistema sin margen
+  transparente exterior y motivo 1.5×; `.ico` con 9 tamaños (incluye 20 y 40). Nueva `FR-013`,
+  `AC-012` y `SC-007`. Nota: el hueco de la barra de tareas lo fija Windows; el icono llena todo
+  ese hueco.

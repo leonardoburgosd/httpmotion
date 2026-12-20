@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "commit": "3e2dcf228ff7e399d2a4d80a682b59023e4eb8df",
-  "version": "0.1.0",
-  "publishedAt": "2026-12-20T22:39:48.231Z",
-  "notes": "Actualización del commit 3e2dcf2",
+  "commit": "effc51676d1f47e0a106e85750f5168e4cd27810",
+  "version": "0.2.0",
+  "publishedAt": "2026-12-20T23:46:01.185Z",
+  "notes": "Selector de método con colores, icono más grande y verificación de CI corregida.",
   "files": [
     {
       "path": "api.cjs",
@@ -12,7 +12,7 @@
     },
     {
       "path": "build-info.json",
-      "sha256": "3a1957530b98814ddb4d13b19a2773a533d4d268d9d1cf8f8cf90aba2d2b5c91",
+      "sha256": "10d032df8cd45569bd4aae9fcde1fc10e8bbc52bd171e4de4397135564fe0534",
       "size": 122
     },
     {
@@ -26,14 +26,14 @@
       "size": 2831
     },
     {
-      "path": "web/assets/index-Bmy3mH93.js",
-      "sha256": "0e67260e1d1f442efeb2d701fee0a4e2921d6ba3e68fa61e4e5065b4977e5edc",
-      "size": 259343
+      "path": "web/assets/index-8BsSUft2.css",
+      "sha256": "9f76a1700d352b4a23f23288cbd1fbcb23bc9d6740e7a3f4d87abd342d68d260",
+      "size": 21799
     },
     {
-      "path": "web/assets/index-CD9chPBu.css",
-      "sha256": "f30abefdf44b9cc30a0319151b2581db2423e2e3ee3a4e37f6f71c27cb54ac05",
-      "size": 19809
+      "path": "web/assets/index-DYpsGZKS.js",
+      "sha256": "ddf8139c274c24ead571b7f7cbd58485f1ca4e7f962b4867b11ec0d241d133fa",
+      "size": 261337
     },
     {
       "path": "web/fonts/Montserrat-OFL.txt",
@@ -47,12 +47,12 @@
     },
     {
       "path": "web/icon.png",
-      "sha256": "76a0f9785cc785986bfe5b2b11ff136af484dbdc48c723857470bfa72d0db9c4",
-      "size": 30154
+      "sha256": "d2259fbd820e5ecd411078cab6a394d4d7ea53bf64903e08581ab58a5484db34",
+      "size": 50547
     },
     {
       "path": "web/index.html",
-      "sha256": "556eda8325d6dca89ba9b5bfae64bc815be53672cbb6e073027654160f8b78dc",
+      "sha256": "d3e6249bf81e33d9c34c9f173eaa3e3feef481c39a23c455df47d1d51f63afc6",
       "size": 594
     }
   ]

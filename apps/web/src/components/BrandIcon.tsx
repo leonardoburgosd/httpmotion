@@ -5,7 +5,7 @@ interface BrandIconProps {
 }
 
 /** Icono de la marca; si el archivo no carga muestra la marca anterior como respaldo. */
-export function BrandIcon({ size = 24 }: BrandIconProps) {
+export function BrandIcon({ size = 36 }: BrandIconProps) {
   const [failed, setFailed] = useState(false);
 
   if (failed) {

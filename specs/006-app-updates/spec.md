@@ -81,7 +81,7 @@ comprobando que la app instalada muestra el botón y que CI acepta el commit.
 
 1. **AC-011** — **Given** el repositorio con `rush build` recién ejecutado, **When** se ejecuta `rushx pack-update` en `apps/desktop`, **Then** se crea o actualiza `updates/latest.json` con `schema: 1`, el hash completo del commit `HEAD`, la versión de `apps/desktop/package.json`, `publishedAt`, `notes` y la lista completa de archivos con `path`, `sha256` y `size`; y `updates/files/` contiene `main.cjs`, `preload.cjs`, `api.cjs`, `build-info.json` y `web/**` con hashes iguales a los del manifiesto; los archivos viejos de `updates/files/` que ya no existen se eliminan.
 2. **AC-012** — **Given** falta la compilación del API o de la web, o no se puede determinar el commit de Git, **When** se ejecuta `rushx pack-update`, **Then** el comando falla con código distinto de cero y un mensaje en español que nombra lo que falta (por ejemplo `Falta apps/api/dist/desktop.js. Ejecuta "rush build" antes de empaquetar.` o `No se pudo determinar el commit de Git.`), sin modificar `updates/`.
-3. **AC-013** — **Given** un push a `main`, **When** CI ejecuta la verificación de actualizaciones, **Then** falla si `updates/latest.json` no existe, no es válido o su `commit` no coincide con el commit subido, con el mensaje `La carpeta updates/ no corresponde al commit actual. Ejecuta "rushx pack-update" en apps/desktop y sube los cambios.`; si coincide, pasa.
+3. **AC-013** — **Given** un push a `main`, **When** CI ejecuta la verificación de actualizaciones con `fetch-depth: 0`, **Then** acepta el manifiesto si su `commit` es igual o ancestro de `GITHUB_SHA` y los archivos de runtime de `updates/files/**` (`main.cjs`, `preload.cjs`, `api.cjs` y `web/**`) coinciden byte a byte con la compilación actual de `apps/desktop` (de `build-info.json` solo valida que la versión coincida con `apps/desktop/package.json`); falla con el mensaje `La carpeta updates/ no corresponde al commit actual. Ejecuta "rushx pack-update" en apps/desktop y sube los cambios.` si el manifiesto falta, no es válido, el `commit` no es actual ni ancestro o los archivos no coinciden; en éxito pasa.
 4. **AC-014** — **Given** un manifiesto con una ruta no permitida (`../`, ruta absoluta, `main.cjs` fuera de la lista o extensión no permitida) o con más de 400 archivos o más de 20 MB en total, **When** la app o el empaquetador lo valida, **Then** se rechaza: la app no muestra el botón y `pack-update` no genera manifiestos inválidos.
 
 ---
@@ -129,7 +129,7 @@ con actualización disponible, durante la descarga, durante el error y tras conf
 - **FR-001**: El repositorio MUST incluir una carpeta `updates/` versionada con `latest.json` y `files/` que contenga la compilación del proyecto (`main.cjs`, `preload.cjs`, `api.cjs`, `build-info.json` y `web/**`).
 - **FR-002**: El proyecto MUST ofrecer un comando `rushx pack-update` en `apps/desktop` que compile la salida a `updates/` desde los artefactos de `rush build`, con el commit de `HEAD` y hashes SHA-256 de cada archivo.
 - **FR-003**: `pack-update` MUST fallar con un mensaje en español y sin tocar `updates/` si falta la compilación, no hay commit de Git o el manifiesto resultante excede límites.
-- **FR-004**: CI en `main` MUST fallar si `updates/latest.json` no corresponde al commit subido.
+- **FR-004**: CI en `main` MUST usar `fetch-depth: 0` y fallar si `updates/latest.json` no existe, no es válido, su `commit` no es actual ni ancestro de `GITHUB_SHA` o los archivos de runtime de `updates/files/**` no coinciden con la compilación actual de `apps/desktop`; el mensaje de error es el mismo de AC-013.
 - **FR-005**: La app de escritorio empaquetada MUST comprobar `updates/latest.json` del repositorio `leonardoburgosd/httpmotion` al arrancar y cada 30 minutos, y MUST comparar el commit del manifiesto con el commit de `build-info.json` de su carpeta.
 - **FR-006**: La app MUST mostrar un único botón `Actualizar` en la zona derecha de la barra superior solo cuando hay un manifiesto válido con un commit distinto al instalado; MUST ocultarlo en navegador, en desarrollo, al día, sin conexión o con error de comprobación.
 - **FR-007**: El botón MUST pedir confirmación antes de instalar y, si se cancela, MUST NOT descargar ni modificar nada.
@@ -181,7 +181,7 @@ con actualización disponible, durante la descarga, durante el error y tras conf
 - `app.getAppPath()` (carpeta `resources/app`) es la raíz de archivos gestionados; el directorio de datos (`HTTPMOTION_DATA_DIR`) queda fuera.
 - Aplicar: descargar a `<temp>/httpmotion-update-<id>/`, verificar, copiar los archivos actuales que se van a reemplazar o borrar a `<temp>/httpmotion-update-<id>-backup/`, mover los nuevos, borrar obsoletos de `web/`, escribir `build-info.json`, borrar temporales y hacer `app.relaunch()` + `app.quit()` tras cerrar el API. Al arrancar se limpian temporales y se restaura el backup si existe uno sin completar.
 - `pack-update`: script `scripts/pack-update.mjs` añadido a los scripts de `apps/desktop/package.json`; requiere `rush build` y `prepare` previos; escribe `updates/latest.json` y `updates/files/**` en la raíz del repo y elimina el contenido anterior de `updates/files/`. `updates/` no está en `.gitignore`.
-- CI: `.github/workflows/ci.yml` añade un paso en `push` a `main` que compara `updates/latest.json.commit` con `GITHUB_SHA` mediante `scripts/verify-update.mjs`.
+- CI: `.github/workflows/ci.yml` usa `fetch-depth: 0` y añade un paso en `push` a `main` (después de `Rush build`) que ejecuta `scripts/verify-update.mjs`. La lógica vive en `scripts/verify-update-lib.mjs`: acepta `latest.json.commit === GITHUB_SHA` o un ancestro alcanzable con `git merge-base --is-ancestor`, compara `updates/files/**` con el manifiesto y con los artefactos recién construidos de `apps/desktop` (`main.cjs`, `preload.cjs`, `api.cjs`, `web/**`), y de `build-info.json` solo exige JSON válido con la versión de `apps/desktop/package.json`. En local usa `HEAD` cuando no existe `GITHUB_SHA`. El mensaje de error no cambia.
 - El instalador NSIS, `main.cjs` sin empaquetar y el icono del ejecutable no se actualizan por este canal.
 
 #### HTTP (`apps/api`)
@@ -243,7 +243,7 @@ con actualización disponible, durante la descarga, durante el error y tras conf
 | FR-001 | AC-011 | `[AC-011] genera carpeta updates` |
 | FR-002 | AC-011 | `[AC-011] pack-update escribe manifiesto` |
 | FR-003 | AC-012 | `[AC-012] pack-update falla sin build` |
-| FR-004 | AC-013 | `[AC-013] CI rechaza updates desactualizado` |
+| FR-004 | AC-013 | `[AC-013] CI acepta ancestro y exige la compilacion actual` |
 | FR-005 | AC-001, AC-002 | `[AC-001] oculta el boton al dia` |
 | FR-006 | AC-002, AC-003, AC-004 | `[AC-002] muestra el boton con commit nuevo` |
 | FR-007 | AC-005 | `[AC-005] cancelar no descarga` |

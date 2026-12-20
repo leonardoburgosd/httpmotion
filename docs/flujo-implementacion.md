@@ -5,8 +5,8 @@ el estado de las specs, su orden recomendado y las tareas que se ejecutan despu�
 implementar cualquiera de ellas: pruebas, precompilado de actualización, versión e instaladores
 por sistema operativo.
 
-> **Estado**: las specs `003`, `004`, `005`, `006`, `007` y `008` están implementadas; `001` y
-> `002` siguen en **Draft**. La tooling de actualizaciones (`updates/`, `rushx pack-update`) y
+> **Estado**: las specs `003`, `004`, `005`, `006`, `007`, `008`, `009` y `010` están
+> implementadas; `001` y `002` siguen en **Draft**. La tooling de actualizaciones (`updates/`, `rushx pack-update`) y
 > de instaladores (`installers/`, `rushx installers`, workflow `Installers`) ya está en el
 > repositorio. La guía operativa diaria sigue en `AGENTS.md` y los principios en
 > `.specify/memory/constitution.md`.
@@ -23,6 +23,8 @@ por sistema operativo.
 | `006-app-updates` | Actualizaciones precompiladas desde GitHub con botón `Actualizar` | P1 | shared, web, desktop, `updates/`, CI | 003 (barra y estado de ventana) |
 | `007-visual-theme` | Paleta `#222222`, naranja de contraste, Montserrat y ventana redondeada | P2 | web, desktop (estado ventana) | 003 (ventana sin marco), 004 (icono) opcional |
 | `008-installers-linux-windows` | Instaladores Windows y Linux con versión en `installers/<versión>/` | P2 | desktop, CI, icono | 004 (icono), 006 (versión compartida) |
+| `009-method-select-design` | Selector de método HTTP con color por método | P2 | web | 007 (paleta) |
+| `010-desktop-ci-fix` | CI de escritorio y verificación de actualizaciones por ancestro y compilación actual | P1 | desktop scripts, CI, docs | 006, 008 |
 
 ### Orden recomendado
 
@@ -75,18 +77,24 @@ Estas tareas se ejecutan **siempre** al terminar una spec que cambie código de 
 | ----- | ------- | --------- |
 | Preparar escritorio | `rush build` y luego `cd apps/desktop && rushx build` | `api.cjs`, `web/`, `build-info.json` al día |
 | Generar carpeta `updates/` | `cd apps/desktop && rushx pack-update` | `updates/latest.json` + `updates/files/**` con el commit `HEAD` |
-| Commit de la actualización | Incluir `updates/` en el **mismo commit** que la spec | CI en `main` valida que `latest.json.commit === GITHUB_SHA` |
+| Commit de la actualización | Incluir `updates/` en el **mismo commit** que la spec | CI en `main` (`fetch-depth: 0`) acepta `latest.json.commit` igual o ancestro de `GITHUB_SHA` y comprueba que `updates/files/**` coincide con la compilación actual |
 
 Reglas:
 
 - `updates/` **se versiona** en Git; `updates/latest.json` y `updates/files/**` nunca quedan
   fuera del commit de la spec.
+- `pack-update` se ejecuta **antes** de crear el commit; por eso `latest.json.commit` suele ser el
+  `HEAD` anterior (el padre) y no el SHA del commit que añade `updates/`. CI lo acepta si es igual
+  o ancestro del commit subido.
 - El precompilado se regenera en **cada** spec o cambio de código, aunque sea solo web o
   documentación de la app; si los archivos son idénticos, la app solo actualiza
   `build-info.json`.
-- CI (`push` a `main`) falla si `updates/latest.json` no corresponde al commit subido.
+- CI (`push` a `main`, con `fetch-depth: 0`) falla si `updates/latest.json` no existe, no es
+  válido, su `commit` no es actual ni ancestro, o `updates/files/**` no coincide con la
+  compilación actual de `apps/desktop`; de `build-info.json` solo valida la versión. El mensaje
+  de error es el de la spec 006.
 - La app instalada muestra el botón `Actualizar` cuando hay un commit nuevo publicado; si se
-  olvida `pack-update`, CI bloquea el push (spec 006, `FR-004`).
+  olvida `pack-update`, CI bloquea el push (spec 006, `FR-004`, corregido en la spec 010).
 
 ### 3.3 Versión de la aplicación (specs 006 y 008)
 
@@ -147,6 +155,8 @@ Después de generar y antes de cerrar la spec:
 | 006 | sí (`updates/` es la entrega) | sí | README, CI, versión |
 | 007 | sí (web; fuente en `public/fonts`) | sí | README si cambia stack |
 | 008 | sí | sí (es su objetivo) | README (instalación Linux), CI |
+| 009 | sí (web) | sí | — |
+| 010 | sí (solo `build-info.json` al regenerar) | no | CI, docs, spec 006 |
 
 ## 4. Resumen de tareas automáticas
 
@@ -164,8 +174,8 @@ cd apps/desktop && rushx installers   # instaladores de la plataforma actual en 
 Y en Git / CI:
 
 - Commit en español que incluya `specs/NNN-*/`, código, documentación y `updates/`.
-- Push a `main`: CI ejecuta build, test, lint y verifica que `updates/latest.json` coincide
-  con el commit.
+- Push a `main`: CI ejecuta build, test, lint y verifica que `updates/latest.json` corresponde a
+  la compilación actual (commit igual o ancestro de `GITHUB_SHA` y archivos coincidentes).
 - Para entrega completa Windows + Linux: ejecutar el workflow `Installers` (manual o tag
   `vX.Y.Z` con la versión igual a `apps/desktop/package.json`) y descargar el artefacto
   `HttpMotion-installers-X.Y.Z`.

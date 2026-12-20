@@ -263,23 +263,23 @@ textarea {
   display: grid;
   place-items: center;
   flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+  width: 36px;
+  height: 36px;
+  border-radius: 9px;
 }
 
 .brand-icon img {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 6px;
+  border-radius: 9px;
 }
 
 .brand-icon-fallback {
-  border-radius: 7px;
+  border-radius: 9px;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 15px;
+  font-size: 22px;
   font-weight: 800;
 }
 
@@ -483,12 +483,128 @@ textarea {
 }
 
 .method-select {
+  position: relative;
   width: 116px;
   flex: none;
+}
+
+.method-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 10px;
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   font-family: var(--mono);
   font-size: 13px;
   font-weight: 700;
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.method-trigger:hover {
+  border-color: var(--border-strong);
+}
+
+.method-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.method-trigger[data-method='GET'],
+.method-option[data-method='GET'] {
   color: var(--green);
+}
+
+.method-trigger[data-method='POST'],
+.method-option[data-method='POST'] {
+  color: var(--yellow);
+}
+
+.method-trigger[data-method='PUT'],
+.method-option[data-method='PUT'] {
+  color: var(--blue);
+}
+
+.method-trigger[data-method='PATCH'],
+.method-option[data-method='PATCH'] {
+  color: var(--accent);
+}
+
+.method-trigger[data-method='DELETE'],
+.method-option[data-method='DELETE'] {
+  color: var(--red);
+}
+
+.method-trigger[data-method='HEAD'],
+.method-option[data-method='HEAD'] {
+  color: var(--text-soft);
+}
+
+.method-trigger[data-method='OPTIONS'],
+.method-option[data-method='OPTIONS'] {
+  color: var(--muted);
+}
+
+.method-chevron {
+  flex: none;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1;
+}
+
+.method-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  min-width: 148px;
+  padding: 4px;
+  background: var(--input);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 12px 32px var(--shadow);
+}
+
+.method-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.method-option[data-active='true'],
+.method-option[aria-selected='true'],
+.method-option:hover {
+  background: var(--bg);
+  box-shadow: inset 2px 0 0 currentColor;
+}
+
+.method-option[data-active='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.method-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+}
+
+.method-check {
+  margin-left: auto;
+  flex: none;
 }
 
 .url-input {
@@ -836,6 +952,8 @@ textarea {
   padding: 2px 6px;
   border-radius: 4px;
   font-family: var(--mono);
+  color: var(--muted);
+  background: var(--neutral-soft);
 }
 
 .badge[data-method='GET'] {
@@ -848,10 +966,14 @@ textarea {
   background: var(--yellow-soft);
 }
 
-.badge[data-method='PUT'],
-.badge[data-method='PATCH'] {
+.badge[data-method='PUT'] {
   color: var(--blue);
   background: var(--blue-soft);
+}
+
+.badge[data-method='PATCH'] {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .badge[data-method='DELETE'] {
@@ -859,7 +981,11 @@ textarea {
   background: var(--red-soft);
 }
 
-.badge[data-method='HEAD'],
+.badge[data-method='HEAD'] {
+  color: var(--text-soft);
+  background: var(--neutral-soft);
+}
+
 .badge[data-method='OPTIONS'] {
   color: var(--muted);
   background: var(--neutral-soft);

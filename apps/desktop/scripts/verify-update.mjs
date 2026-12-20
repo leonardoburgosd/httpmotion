@@ -1,37 +1,50 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import {
+  compareManifestWithFiles,
+  compareRuntimeArtifacts,
+  isAcceptedCommit,
+  VERIFICATION_ERROR_MESSAGE,
+  VERIFICATION_OK_MESSAGE,
+} from './verify-update-lib.mjs';
 
 const desktopDir = fileURLToPath(new URL('..', import.meta.url));
 const repoRoot = path.resolve(desktopDir, '..', '..');
 const updatesDir = path.join(repoRoot, 'updates');
-const MESSAGE =
-  'La carpeta updates/ no corresponde al commit actual. Ejecuta "rushx pack-update" en apps/desktop y sube los cambios.';
+const filesDir = path.join(updatesDir, 'files');
 
 function fail() {
-  console.error(MESSAGE);
+  console.error(VERIFICATION_ERROR_MESSAGE);
   process.exitCode = 1;
 }
 
 function targetCommit() {
-  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.trim();
+  const fromEnv = process.env.GITHUB_SHA?.trim();
+  if (fromEnv) return fromEnv;
   try {
-    return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: repoRoot, encoding: 'utf8' }).trim();
+    return execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
   } catch {
     return '';
   }
 }
 
-async function walk(dir, base = dir) {
-  const result = [];
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) result.push(...(await walk(full, base)));
-    else if (entry.isFile()) result.push(path.relative(base, full).split(path.sep).join('/'));
+function isAncestor(ancestor, descendant) {
+  try {
+    execFileSync('git', ['merge-base', '--is-ancestor', ancestor, descendant], {
+      cwd: repoRoot,
+      stdio: 'ignore',
+    });
+    return true;
+  } catch {
+    return false;
   }
-  return result;
 }
 
 async function main() {
@@ -46,6 +59,7 @@ async function main() {
   if (
     manifest === null ||
     typeof manifest !== 'object' ||
+    Array.isArray(manifest) ||
     manifest.schema !== 1 ||
     typeof manifest.commit !== 'string' ||
     !Array.isArray(manifest.files) ||
@@ -56,55 +70,43 @@ async function main() {
   }
 
   const expectedCommit = targetCommit();
-  if (manifestsCommitMismatch(manifest.commit, expectedCommit)) {
+  if (!isAcceptedCommit({ manifestCommit: manifest.commit, expectedCommit, isAncestor })) {
     fail();
     return;
   }
 
-  const listed = new Set();
-  for (const file of manifest.files) {
-    if (
-      file === null ||
-      typeof file !== 'object' ||
-      typeof file.path !== 'string' ||
-      typeof file.sha256 !== 'string'
-    ) {
-      fail();
-      return;
-    }
-    listed.add(file.path);
-    try {
-      const fullPath = path.join(updatesDir, 'files', ...file.path.split('/'));
-      const bytes = await readFile(fullPath);
-      const info = await stat(fullPath);
-      const hash = createHash('sha256').update(bytes).digest('hex');
-      if (hash !== file.sha256 || info.size !== file.size) {
-        fail();
-        return;
-      }
-    } catch {
-      fail();
-      return;
-    }
+  const manifestProblems = await compareManifestWithFiles({ manifest, filesDir });
+  if (manifestProblems.length > 0) {
+    fail();
+    return;
   }
 
+  let version = '';
   try {
-    for (const relativePath of await walk(path.join(updatesDir, 'files'))) {
-      if (!listed.has(relativePath)) {
-        fail();
-        return;
-      }
-    }
+    const desktopPackage = JSON.parse(
+      await readFile(path.join(desktopDir, 'package.json'), 'utf8'),
+    );
+    version = typeof desktopPackage?.version === 'string' ? desktopPackage.version : '';
   } catch {
+    version = '';
+  }
+  if (version === '') {
     fail();
     return;
   }
 
-  console.log('updates/ corresponde al commit actual y sus hashes son válidos.');
-}
+  const artifactProblems = await compareRuntimeArtifacts({
+    updatesFilesDir: filesDir,
+    desktopBuildDir: desktopDir,
+    desktopDir,
+    version,
+  });
+  if (artifactProblems.length > 0) {
+    fail();
+    return;
+  }
 
-function manifestsCommitMismatch(manifestCommit, expectedCommit) {
-  return manifestCommit !== expectedCommit;
+  console.log(VERIFICATION_OK_MESSAGE);
 }
 
 main().catch(() => fail());

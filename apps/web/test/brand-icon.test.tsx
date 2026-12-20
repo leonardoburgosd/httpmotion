@@ -5,15 +5,15 @@ import { BrandIcon } from '../src/components/BrandIcon';
 import { TitleBar } from '../src/components/TitleBar';
 
 describe('BrandIcon', () => {
-  it('[AC-001] muestra el icono en la cabecera a 24 × 24 px', () => {
+  it('[AC-001] muestra el icono en la cabecera a 36 × 36 px', () => {
     const { container } = render(
       <TitleBar view="proyectos" onViewChange={() => undefined} onNewRequest={() => undefined} />,
     );
 
     const img = container.querySelector('header img[src="/icon.png"]');
     expect(img).not.toBeNull();
-    expect(img).toHaveAttribute('width', '24');
-    expect(img).toHaveAttribute('height', '24');
+    expect(img).toHaveAttribute('width', '36');
+    expect(img).toHaveAttribute('height', '36');
     expect(screen.getByText('HttpMotion')).toBeInTheDocument();
   });
 
@@ -37,10 +37,11 @@ describe('BrandIcon', () => {
     const fallback = screen.getByText('⇄');
     expect(fallback).toHaveAttribute('aria-hidden', 'true');
     expect(fallback).toHaveClass('brand-icon-fallback');
+    expect(fallback).toHaveStyle({ width: '36px', height: '36px' });
   });
 
   it('[AC-011] respeta el tamaño solicitado del icono', () => {
-    for (const size of [16, 24, 32]) {
+    for (const size of [24, 36, 48]) {
       const { container, unmount } = render(<BrandIcon size={size} />);
       const img = container.querySelector('img');
       expect(img).toHaveAttribute('width', String(size));

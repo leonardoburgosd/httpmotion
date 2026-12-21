@@ -88,14 +88,16 @@ Reglas:
   `HEAD` anterior (el padre) y no el SHA del commit que añade `updates/`. CI lo acepta si es igual
   o ancestro del commit subido.
 - El precompilado se regenera en **cada** spec o cambio de código, aunque sea solo web o
-  documentación de la app; si los archivos son idénticos, la app solo actualiza
-  `build-info.json`.
+  documentación de la app; la app compara la versión instalada y los hashes de los archivos
+  gestionados (excepto `build-info.json`): si todo coincide no muestra el botón, y si se sube la
+  versión o cambia un archivo lo muestra y aplica solo lo necesario.
 - CI (`push` a `main`, con `fetch-depth: 0`) falla si `updates/latest.json` no existe, no es
   válido, su `commit` no es actual ni ancestro, o `updates/files/**` no coincide con la
   compilación actual de `apps/desktop`; de `build-info.json` solo valida la versión. El mensaje
   de error es el de la spec 006.
-- La app instalada muestra el botón `Actualizar` cuando hay un commit nuevo publicado; si se
-  olvida `pack-update`, CI bloquea el push (spec 006, `FR-004`, corregido en la spec 010).
+- La app instalada muestra el botón `Actualizar` cuando el manifiesto publicado tiene una versión
+  distinta o algún archivo gestionado con hash distinto o ausente; si se olvida `pack-update`, CI
+  bloquea el push (spec 006, `FR-004`, corregido en la spec 010).
 
 ### 3.3 Versión de la aplicación (specs 006 y 008)
 

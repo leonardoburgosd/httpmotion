@@ -125,6 +125,7 @@ async function createFixture(): Promise<Fixture> {
   const runtimeFiles: Record<string, string> = {
     'main.cjs': 'main-v1',
     'preload.cjs': 'preload-v1',
+    'updater-lib.cjs': 'updater-v1',
     'api.cjs': 'api-v1',
     'build-info.json': `${JSON.stringify({
       version: VERSION,
@@ -173,6 +174,7 @@ async function createFakeRepo(): Promise<FakeRepo> {
   const desktopFiles: Record<string, string> = {
     'main.cjs': 'main-v1',
     'preload.cjs': 'preload-v1',
+    'updater-lib.cjs': 'updater-v1',
     'api.cjs': 'api-v1',
     'web/index.html': '<html></html>',
     'package.json': `${JSON.stringify({ version: VERSION })}\n`,
@@ -190,6 +192,7 @@ async function createFakeRepo(): Promise<FakeRepo> {
   await writeFiles(updatesFilesDir, {
     'main.cjs': 'main-v1',
     'preload.cjs': 'preload-v1',
+    'updater-lib.cjs': 'updater-v1',
     'api.cjs': 'api-v1',
     'web/index.html': '<html></html>',
     'build-info.json': `${JSON.stringify({

@@ -6,10 +6,11 @@
 
 **Estado**: Implementada (`rush build`, `rush test` y `rush lint` en verde)
 
-**Tests**: `packages/shared/test/update.test.ts` (funciones puras) y
+**Tests**: `packages/shared/test/update.test.ts` (funciones puras),
+`apps/api/test/updater-detection.test.ts` (detección por versión y hashes) y
 `apps/web/test/update-button.test.tsx` (botón y confirmación con puente simulado). Los scripts
 `pack-update` y `verify-update` se probaron ejecutándolos; la descarga real desde GitHub y el
-reinicio de una app instalada no se pudieron probar en esta máquina.
+reinicio de una app instalada se comprobaron al publicar la versión `0.4.0`.
 
 ## Formato
 
@@ -135,6 +136,21 @@ compilación y comprobar que `pack-update` falla sin tocar `updates/`.
 
 ---
 
+## Corrección de la detección (repositorio público y versión/archivos)
+
+- [x] T031 Extraer `isUpdateAvailable` a `apps/desktop/updater-lib.cjs`, usarlo en
+  `apps/desktop/main.cjs` comparando versión y hashes locales de los archivos gestionados
+  (ignorando `build-info.json`) en lugar de comparar el commit del manifiesto
+- [x] T032 Incluir `updater-lib.cjs` en `build.files`, `pack-update`, `verify-update-lib` y
+  rutas permitidas de `packages/shared/src/index.ts`
+- [x] T033 Subir la versión de `apps/desktop/package.json` a `0.4.0`, regenerar `updates/` y los
+  instaladores de Windows y Linux
+- [x] T034 Añadir pruebas `[AC-001]`, `[AC-002]`, `[AC-013]`, `[AC-014]` y `[AC-017]` en
+  `apps/api/test/updater-detection.test.ts` y actualizar fixtures/contratos de las specs 006 y
+  010 y `docs/flujo-implementacion.md`
+- [x] T035 Hacer público el repositorio `leonardoburgosd/httpmotion` para que la app pueda
+  descargar `raw.githubusercontent.com/.../updates/latest.json` sin token
+
 ## Nota de la spec 010 (verificación de actualizaciones)
 
 La regla de CI de `T018` y `T023` (`latest.json.commit === GITHUB_SHA`) quedó corregida por la
@@ -146,8 +162,8 @@ cambia; los detalles están en `specs/010-desktop-ci-fix/spec.md`.
 
 | AC | Requisito | Tarea(s) | Prueba automatizada | Verificación manual |
 | -- | --------- | -------- | ------------------- | ------------------- |
-| AC-001 | FR-005 | T004, T007 | — (requiere app empaquetada) | No verificado en app instalada |
-| AC-002 | FR-006 | T004, T007, T015, T016 | `[AC-002] muestra Actualizar cuando hay un commit nuevo` | No verificado en app instalada |
+| AC-001 | FR-005 | T004, T007, T031, T034 | `[AC-001] no muestra actualización si versión y archivos gestionados coinciden aunque cambie el commit` | — |
+| AC-002 | FR-006 | T004, T007, T015, T016, T031, T034 | `[AC-002] muestra Actualizar cuando hay un commit nuevo` y `[AC-002] muestra actualización si un archivo cambia o falta aunque la versión sea la misma` | — |
 | AC-003 | FR-006 | T005, T007 | `[AC-003] no renderiza nada sin puente de actualizaciones` | `electron .` en desarrollo sin botón |
 | AC-004 | FR-006 | T004, T007 | `[AC-004] no muestra nada cuando está al día` | No verificado sin conexión/error real |
 | AC-005 | FR-007 | T014, T015 | `[AC-005] pide confirmación y cancelar no descarga nada` y `[AC-005] cierra la confirmación con Escape sin instalar` | — |
@@ -162,7 +178,7 @@ cambia; los detalles están en `specs/010-desktop-ci-fix/spec.md`.
 | AC-014 | FR-013 | T002, T003 | Pruebas `[AC-014]` de `packages/shared/test/update.test.ts` | — |
 | AC-015 | FR-015 | T025, T026 | `[AC-015] respeta el orden de tabulación después de Nueva request y antes de los botones de ventana` | — |
 | AC-016 | FR-014 | T011 | — (arranque real) | No verificado en app instalada |
-| AC-017 | FR-016 | T004 | — (requiere app empaquetada) | Lectura tolerante a `build-info.json` ausente implementada; no probada en app real |
+| AC-017 | FR-016 | T004, T031, T034 | `[AC-017] muestra actualización con build-info ausente o corrupto` | Lectura tolerante a `build-info.json` ausente |
 
 ### Cobertura de FR
 
@@ -172,8 +188,8 @@ cambia; los detalles están en `specs/010-desktop-ci-fix/spec.md`.
 | FR-002 | AC-011 | T017, T019 |
 | FR-003 | AC-012 | T017 |
 | FR-004 | AC-013 | T018, T020 |
-| FR-005 | AC-001, AC-002 | T004 |
-| FR-006 | AC-002, AC-003, AC-004 | T005, T007, T016 |
+| FR-005 | AC-001, AC-002 | T004, T031, T034 |
+| FR-006 | AC-002, AC-003, AC-004 | T005, T007, T016, T031, T034 |
 | FR-007 | AC-005 | T015 |
 | FR-008 | AC-006 | T009 |
 | FR-009 | AC-008 | T009, T010 |

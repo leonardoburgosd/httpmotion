@@ -30,6 +30,7 @@ describe('UI [AC-014] rutas y manifiestos de actualización', () => {
   it('[AC-014] acepta los archivos gestionados y web/** y rechaza el resto', () => {
     expect(isAllowedUpdatePath('main.cjs')).toBe(true);
     expect(isAllowedUpdatePath('preload.cjs')).toBe(true);
+    expect(isAllowedUpdatePath('updater-lib.cjs')).toBe(true);
     expect(isAllowedUpdatePath('api.cjs')).toBe(true);
     expect(isAllowedUpdatePath('build-info.json')).toBe(true);
     expect(isAllowedUpdatePath('web/index.html')).toBe(true);

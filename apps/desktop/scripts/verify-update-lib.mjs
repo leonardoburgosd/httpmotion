@@ -9,7 +9,7 @@ export const VERIFICATION_OK_MESSAGE =
 
 const COMMIT_PATTERN = /^[0-9a-f]{40}$/;
 const SHA256_PATTERN = /^[0-9a-f]{64}$/;
-const TOP_LEVEL_RUNTIME = ['main.cjs', 'preload.cjs', 'api.cjs'];
+const TOP_LEVEL_RUNTIME = ['main.cjs', 'preload.cjs', 'updater-lib.cjs', 'api.cjs'];
 const TOP_LEVEL_ALLOWED = new Set([...TOP_LEVEL_RUNTIME, 'build-info.json']);
 
 function isRecord(value) {

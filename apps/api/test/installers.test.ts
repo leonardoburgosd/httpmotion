@@ -200,6 +200,7 @@ describe('Instaladores de Windows y Linux', () => {
     for (const file of [
       'main.cjs',
       'preload.cjs',
+      'updater-lib.cjs',
       'api.cjs',
       'web/**/*',
       'assets/icon.png',

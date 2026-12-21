@@ -1,7 +1,7 @@
 {
   "name": "@httpmotion/desktop",
   "productName": "HttpMotion",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "HttpMotion de escritorio: host Electron e instaladores para Windows y Linux",
   "author": "HttpMotion",
@@ -33,6 +33,7 @@
     "files": [
       "main.cjs",
       "preload.cjs",
+      "updater-lib.cjs",
       "api.cjs",
       "web/**/*",
       "assets/icon.png",

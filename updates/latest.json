@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "commit": "de8a5a44be606129fc140cc1f4d8c2303d3eb194",
-  "version": "0.4.0",
-  "publishedAt": "2026-12-21T01:39:09.927Z",
-  "notes": "Actualización del commit de8a5a4",
+  "commit": "eed8841716b4318d1ceb8ff8147d45a6fb060506",
+  "version": "0.6.0",
+  "publishedAt": "2026-12-21T22:27:14.364Z",
+  "notes": "Actualización del commit eed8841",
   "files": [
     {
       "path": "api.cjs",
@@ -12,13 +12,13 @@
     },
     {
       "path": "build-info.json",
-      "sha256": "ed7800f04d619e97a71fa3b81dcadcd2f053761a0a750448d37df6836fcb2316",
+      "sha256": "bcb71e0f0cbe61e7298f45cbea6b160c04938596769d2d3305bce2d322b4d88c",
       "size": 122
     },
     {
       "path": "main.cjs",
-      "sha256": "8ca4290c106e644851abecbca6dd562e3e4b70e995bc0f761e71ad1e0a836cbe",
-      "size": 20628
+      "sha256": "13ec405907b8c70d478f5ca879d7077b904da3ccca1642a4c00c49fa6ca31c47",
+      "size": 20545
     },
     {
       "path": "preload.cjs",
@@ -57,8 +57,8 @@
     },
     {
       "path": "web/updater-lib.cjs",
-      "sha256": "a9432dc6d2767d715a2357d1eb8096a82e0023ba8a54fb41e04285a9653d68eb",
-      "size": 1135
+      "sha256": "69bad33a3d875883b26db37eb83b260f3c035aef821e0b03d85f8248cb582fc4",
+      "size": 2403
     }
   ]
 }

@@ -1,7 +1,8 @@
 # HttpMotion
 
-Cliente HTTP para probar endpoints, al estilo Postman pero ligero y local. Construido como
-monorepo con [Rush](https://rushjs.io/).
+Cliente HTTP de escritorio para probar endpoints, al estilo Postman pero ligero y local.
+Construido como monorepo con [Rush](https://rushjs.io/); se distribuye solo como app de
+escritorio para Windows y Linux.
 
 Elige método, escribe la URL, añade params/headers/body/auth y mira la respuesta con su
 status, tiempo y tamaño. Las requests se pueden guardar en colecciones y cada envío queda
@@ -34,18 +35,22 @@ rush update
 
 ## Desarrollo
 
+HttpMotion es **solo de escritorio**: no hay versión web publicada. `apps/web` es la interfaz React
+que se empaqueta dentro de Electron; `rush dev` solo sirve para desarrollar el API y la interfaz
+en local.
+
 ```bash
 rush dev
 ```
 
-- Web: <http://localhost:5173>
 - API: <http://localhost:4000>
+- Interfaz de desarrollo: <http://localhost:5173>
 
 También puedes arrancar cada mitad por separado:
 
 ```bash
 cd apps/api && rushx dev     # API con recarga automática
-cd apps/web && rushx dev     # Vite dev server
+cd apps/web && rushx dev     # interfaz en modo desarrollo
 ```
 
 ## Desarrollo guiado por especificaciones (SDD)
@@ -79,7 +84,8 @@ rush build
 cd apps/api && rushx start
 ```
 
-Con la web compilada, la API sirve también el frontend en <http://localhost:4000>.
+La app de escritorio sirve esa misma interfaz desde la API local en `127.0.0.1`; no existe una
+versión web publicada.
 
 ## Calidad
 
@@ -130,6 +136,83 @@ La app empaquetada arranca el API en `127.0.0.1` sobre un puerto libre y abre un
 carga esa URL; el servidor se cierra al salir. El API se compila con esbuild en un único
 `api.cjs` (Express incluido), así que el instalador no depende de `node_modules`.
 
+## Actualizaciones y publicación de cambios
+
+La app instalada, tanto en **Windows** (NSIS) como en **Linux** (AppImage y `.deb`), comprueba
+`updates/latest.json` del repositorio `leonardoburgosd/httpmotion` al arrancar y **cada 30
+minutos mientras sigue abierta**. El botón **Actualizar** aparece en la barra superior solo
+cuando la versión publicada en `updates/latest.json` es mayor que la versión instalada
+(`build-info.json`); cambiar archivos sin subir la versión no muestra el botón. Al confirmar,
+descarga solo los archivos gestionados (`main.cjs`, `preload.cjs`, `api.cjs`, `build-info.json`
+y `web/**`) con hash distinto o ausentes, verifica tamaño y SHA-256, aplica los cambios con
+copia de respaldo y rollback, y reinicia la app. Los datos de usuario
+(`%APPDATA%\HttpMotion\data` en Windows y `~/.config/HttpMotion/data` en Linux) no se tocan.
+El actualizador solo existe en la app de escritorio empaquetada: no hay versión web y el botón
+no se muestra en desarrollo ni en un navegador.
+
+En ambas plataformas la app instalada arranca con `apps/desktop/bootstrap.cjs`, que carga el
+runtime desde una carpeta escribible del usuario:
+
+- Windows: `%APPDATA%\HttpMotion\runtime`
+- Linux: `~/.config/HttpMotion/runtime`
+
+El bootstrap copia ahí la compilación incluida en el instalador la primera vez o cuando la
+versión del instalador es mayor que la del runtime; si el runtime ya está igual o más
+actualizado, lo conserva. Las actualizaciones reemplazan solo los archivos de esa carpeta, nunca
+la carpeta de instalación de solo lectura del AppImage ni `/opt` en Linux. `bootstrap.cjs` y
+`runtime-lib.cjs` son estables y no viajan en `updates/files/**`.
+
+### Generar y subir una versión nueva a GitHub
+
+1. Implementar y validar los cambios:
+
+   ```bash
+   rush build
+   rush test
+   rush lint
+   ```
+
+2. Subir la versión en `apps/desktop/package.json` (`X.Y.Z`, única fuente de versión para la app,
+   `updates/`, instaladores y `build-info.json`). Cada cambio en `updates/files/**` debe llevar
+   una versión nueva mayor que la publicada; el botón solo aparece con una versión nueva.
+3. Generar el precompilado que consume la app instalada:
+
+   ```bash
+   cd apps/desktop
+   rushx pack-update
+   rushx verify-update
+   ```
+
+   Esto actualiza `updates/latest.json` y `updates/files/**` con el commit `HEAD`, la versión y
+   los hashes. `updates/` **se versiona** y va en el mismo commit que el código.
+4. Generar los instaladores de la plataforma actual (la carpeta `installers/` está ignorada por
+   Git):
+
+   ```bash
+   # En Windows -> installers/<versión>/HttpMotion-Setup-<versión>.exe
+   cd apps/desktop && rushx installers
+
+   # En Linux -> installers/<versión>/HttpMotion-<versión>-x64.AppImage y .deb
+   cd apps/desktop && rushx installers
+   ```
+
+   Para obtener Windows y Linux juntos sin tener ambas máquinas, ejecutar el workflow
+   **Installers** de GitHub Actions (manual o tag `vX.Y.Z`, que debe coincidir con la versión de
+   `apps/desktop/package.json`) y descargar el artefacto `HttpMotion-installers-X.Y.Z`.
+5. Subir los cambios a `main`:
+
+   ```bash
+   git add .
+   git commit -m "feat(desktop): describir el cambio"
+   git push origin main
+   ```
+
+   CI ejecuta `rush build`, `rush test`, `rush lint` y `Verify updates` (comprueba que
+   `updates/files/**` coincide con la compilación actual).
+6. En la app instalada ya abierta, la siguiente comprobación (cada 30 minutos) o el siguiente
+   arranque detecta la versión nueva y muestra **Actualizar**. Si la versión no sube, el botón no
+   aparece aunque cambien archivos de `updates/`.
+
 ## Funcionalidad
 
 - Métodos `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS`.
@@ -172,7 +255,9 @@ carga esa URL; el servidor se cierra al salir. El API se compila con esbuild en 
 
 Las colecciones, los proyectos y el historial se guardan en `apps/api/data/store.json` (no versionado).
 La configuración de IA y su clave viven en `apps/api/data/ai-config.json`, también fuera del repo.
-En la app instalada, ambos archivos están en `%APPDATA%\HttpMotion\data`.
+En la app instalada, ambos archivos están en `%APPDATA%\HttpMotion\data` (Windows) o
+`~/.config/HttpMotion/data` (Linux); el runtime actualizable vive en `%APPDATA%\HttpMotion\runtime`
+o `~/.config/HttpMotion/runtime`.
 Quitar un proyecto de la vista solo lo olvida: no borra la carpeta del disco.
 Puedes cambiar la carpeta con la variable de entorno `HTTPMOTION_DATA_DIR`.
 

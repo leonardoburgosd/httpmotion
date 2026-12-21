@@ -35,7 +35,15 @@ cd apps/desktop && rushx installer
 - La API key de IA nunca sale del proceso del API.
 - La UI implementa siempre `loading`, `empty`, `error`, `success` y `disabled` cuando
   apliquen.
+- La app instalada arranca con `apps/desktop/bootstrap.cjs` y carga `main.cjs` desde
+  `<userData>/runtime` (`HTTPMOTION_RUNTIME_DIR`), escribible en Windows y Linux; `main.cjs`
+  mantiene el respaldo `app.getAppPath()` para instalaciones anteriores.
 - `store.json` es dato de usuario: cualquier cambio de forma necesita migración tolerante.
+- HttpMotion es solo de escritorio: no hay versión web publicada. `apps/web` es la interfaz que se
+  empaqueta en Electron y el actualizador solo funciona en la app instalada.
+- Publicar un cambio en `updates/` exige subir la versión de `apps/desktop/package.json`; el botón
+  `Actualizar` solo aparece cuando la versión publicada es mayor que la instalada, y los hashes
+  solo deciden qué archivos se descargan.
 
 ## Flujo Spec Kit
 

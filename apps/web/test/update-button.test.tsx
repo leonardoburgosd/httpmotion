@@ -63,7 +63,7 @@ afterEach(() => {
 });
 
 describe('UpdateButton', () => {
-  it('[AC-002] muestra Actualizar cuando hay un commit nuevo', async () => {
+  it('[AC-002] muestra Actualizar cuando hay una versión nueva publicada', async () => {
     const { bridge } = createUpdater();
     window.httpmotionUpdater = bridge;
     render(<UpdateButton />);
@@ -75,7 +75,7 @@ describe('UpdateButton', () => {
     expect(bridge.check).toHaveBeenCalledTimes(1);
   });
 
-  it('[AC-003] no renderiza nada sin puente de actualizaciones', () => {
+  it('[AC-003] no renderiza nada sin puente de actualizaciones (ni en navegador ni en desarrollo)', () => {
     const { container } = render(<UpdateButton />);
     expect(container).toBeEmptyDOMElement();
   });

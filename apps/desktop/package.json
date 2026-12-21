@@ -1,12 +1,12 @@
 {
   "name": "@httpmotion/desktop",
   "productName": "HttpMotion",
-  "version": "0.4.0",
+  "version": "0.6.0",
   "private": true,
   "description": "HttpMotion de escritorio: host Electron e instaladores para Windows y Linux",
   "author": "HttpMotion",
   "homepage": "https://github.com/leonardoburgosd/httpmotion",
-  "main": "main.cjs",
+  "main": "bootstrap.cjs",
   "scripts": {
     "build": "node scripts/prepare.mjs",
     "installer": "node scripts/prepare.mjs && electron-builder --win nsis --x64",
@@ -31,6 +31,8 @@
     },
     "asar": false,
     "files": [
+      "bootstrap.cjs",
+      "runtime-lib.cjs",
       "main.cjs",
       "preload.cjs",
       "api.cjs",

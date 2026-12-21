@@ -1,30 +1,65 @@
-const UPDATE_METADATA_FILES = new Set(['build-info.json']);
+const VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/;
+
+function parseVersion(value) {
+  if (typeof value !== 'string') return null;
+  const match = VERSION_PATTERN.exec(value.trim());
+  if (!match) return null;
+  return {
+    core: [Number(match[1]), Number(match[2]), Number(match[3])],
+    pre: match[4] ?? null,
+  };
+}
+
+/** Compara dos versiones semánticas; devuelve null si alguna no es válida. */
+function compareVersions(first, second) {
+  const a = parseVersion(first);
+  const b = parseVersion(second);
+  if (!a || !b) return null;
+
+  for (let index = 0; index < 3; index += 1) {
+    if (a.core[index] !== b.core[index]) return a.core[index] > b.core[index] ? 1 : -1;
+  }
+
+  if (a.pre === null && b.pre === null) return 0;
+  if (a.pre === null) return 1;
+  if (b.pre === null) return -1;
+
+  const aParts = a.pre.split('.');
+  const bParts = b.pre.split('.');
+  const length = Math.max(aParts.length, bParts.length);
+  for (let index = 0; index < length; index += 1) {
+    const left = aParts[index];
+    const right = bParts[index];
+    if (left === undefined) return -1;
+    if (right === undefined) return 1;
+    const leftNumber = /^\d+$/.test(left) ? Number(left) : null;
+    const rightNumber = /^\d+$/.test(right) ? Number(right) : null;
+    if (leftNumber !== null && rightNumber !== null) {
+      if (leftNumber !== rightNumber) return leftNumber > rightNumber ? 1 : -1;
+    } else if (left !== right) {
+      return left > right ? 1 : -1;
+    }
+  }
+  return 0;
+}
 
 /**
- * Decide si el manifiesto publicado contiene una actualización aplicable.
+ * Decide si el manifiesto publicado corresponde a una versión nueva.
  *
- * `pack-update` guarda el commit `HEAD` anterior al commit que publica `updates/`,
- * por lo que comparar solo commits produce falsos positivos (o no detecta cambios).
- * Se compara la versión instalada y los hashes de los archivos gestionados;
- * `build-info.json` se excluye porque siempre se reescribe al aplicar.
+ * El botón de actualización aparece solo cuando la versión publicada en
+ * `updates/latest.json` es mayor que la versión instalada en `build-info.json`.
+ * Los hashes de los archivos se usan al descargar, no para mostrar el botón.
+ * Si la versión instalada falta o está corrupta, cualquier manifiesto válido cuenta
+ * como actualización.
  */
-function isUpdateAvailable({ manifest, installedVersion, localHashes } = {}) {
+function isUpdateAvailable({ manifest, installedVersion } = {}) {
   if (manifest === null || typeof manifest !== 'object' || !Array.isArray(manifest.files)) {
     return false;
   }
-  if (manifest.version !== installedVersion) return true;
-  const hashes =
-    localHashes !== null && typeof localHashes === 'object' && !Array.isArray(localHashes)
-      ? localHashes
-      : {};
-  return manifest.files.some(
-    (file) =>
-      file !== null &&
-      typeof file === 'object' &&
-      typeof file.path === 'string' &&
-      !UPDATE_METADATA_FILES.has(file.path) &&
-      hashes[file.path] !== file.sha256,
-  );
+  const published = parseVersion(manifest.version);
+  if (!published) return false;
+  if (parseVersion(installedVersion) === null) return true;
+  return compareVersions(manifest.version, installedVersion) > 0;
 }
 
-module.exports = { isUpdateAvailable };
+module.exports = { compareVersions, isUpdateAvailable };

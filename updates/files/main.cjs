@@ -7,9 +7,13 @@ const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron')
 
 const { isUpdateAvailable } = require('./web/updater-lib.cjs');
 
+const bootstrapped = process.env.HTTPMOTION_BOOTSTRAPPED === '1';
+const appRoot = process.env.HTTPMOTION_APP_ROOT || app.getAppPath();
+const runtimeDir = process.env.HTTPMOTION_RUNTIME_DIR || app.getAppPath();
+
 app.setAppUserModelId('com.httpmotion.app');
 
-const gotLock = app.requestSingleInstanceLock();
+const gotLock = bootstrapped ? true : app.requestSingleInstanceLock();
 
 if (!gotLock) {
   app.quit();
@@ -147,7 +151,7 @@ if (!gotLock) {
 
   const readInstalledBuildInfo = async () => {
     try {
-      const raw = await fsp.readFile(path.join(app.getAppPath(), 'build-info.json'), 'utf8');
+      const raw = await fsp.readFile(path.join(runtimeDir, 'build-info.json'), 'utf8');
       const parsed = JSON.parse(raw);
       if (
         parsed !== null &&
@@ -201,19 +205,11 @@ if (!gotLock) {
         const manifest = parseManifest(await response.json());
         if (!manifest) throw new Error('Manifiesto inválido');
         const installed = await readInstalledBuildInfo();
-        const localHashes = {};
-        for (const file of manifest.files) {
-          if (file.path === 'build-info.json') continue;
-          localHashes[file.path] = await hashFile(
-            path.join(app.getAppPath(), ...file.path.split('/')),
-          );
-        }
 
         if (
           !isUpdateAvailable({
             manifest,
             installedVersion: installed.version,
-            localHashes,
           })
         ) {
           updateManifest = null;
@@ -326,7 +322,7 @@ if (!gotLock) {
     } catch {
       return;
     }
-    const appDir = app.getAppPath();
+    const appDir = runtimeDir;
 
     for (const name of entries) {
       if (!name.startsWith('httpmotion-update-') || !name.endsWith('-backup')) continue;
@@ -370,7 +366,7 @@ if (!gotLock) {
 
     updateBusy = true;
     const available = availableFrom(manifest);
-    const appDir = app.getAppPath();
+    const appDir = runtimeDir;
     const id = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;
     const tempDir = path.join(os.tmpdir(), `httpmotion-update-${id}`);
     const backupDir = path.join(os.tmpdir(), `httpmotion-update-${id}-backup`);
@@ -541,7 +537,7 @@ if (!gotLock) {
       minWidth: 980,
       minHeight: 640,
       title: 'HttpMotion',
-      icon: path.join(__dirname, 'assets', 'icon.png'),
+      icon: path.join(appRoot, 'assets', 'icon.png'),
       frame: false,
       // Ventana transparente para que las esquinas redondeadas de la web muestren el escritorio.
       transparent: true,
@@ -551,7 +547,7 @@ if (!gotLock) {
       autoHideMenuBar: true,
       show: false,
       webPreferences: {
-        preload: path.join(__dirname, 'preload.cjs'),
+        preload: path.join(runtimeDir, 'preload.cjs'),
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
@@ -602,13 +598,13 @@ if (!gotLock) {
 
     // The API keeps collections, projects and the AI key in the per-user app data folder.
     process.env.HTTPMOTION_DATA_DIR = path.join(app.getPath('userData'), 'data');
-    process.env.HTTPMOTION_WEB_DIR = path.join(__dirname, 'web');
+    process.env.HTTPMOTION_WEB_DIR = path.join(runtimeDir, 'web');
 
     if (app.isPackaged) await recoverPendingUpdates();
     registerWindowIpc();
 
     try {
-      const { startApi } = require(path.join(__dirname, 'api.cjs'));
+      const { startApi } = require(path.join(runtimeDir, 'api.cjs'));
       runningApi = await startApi({ port: 0 });
       openWindow(runningApi.url);
 

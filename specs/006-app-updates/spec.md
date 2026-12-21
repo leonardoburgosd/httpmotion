@@ -16,9 +16,9 @@ one automated test. Use stable IDs: `FR-001`, `AC-001`, `SC-001`.
 ### User Story 1 - Enterarse de que hay una actualización (Priority: P1)
 
 Como persona que usa la app instalada, quiero que la interfaz muestre un botón `Actualizar`
-solo cuando existe un commit nuevo publicado en el repositorio con su compilación, y que no
-aparezca nada cuando estoy al día, sin conexión o en el navegador, para enterarme sin revisar
-GitHub a mano y sin ruido cuando no hay novedades.
+solo cuando existe una versión nueva publicada en el repositorio con su compilación, y que no
+aparezca nada cuando estoy al día o sin conexión, para enterarme sin revisar GitHub a mano y
+sin ruido cuando no hay novedades. HttpMotion es solo de escritorio: no hay versión web.
 
 **Why this priority**: Es el disparador de toda la feature. Sin detección fiable del commit
 nuevo no hay forma de ofrecer la descarga, y un falso aviso sería peor que no avisar.
@@ -29,9 +29,9 @@ barra superior; al alinear los commits, desaparece.
 
 **Acceptance Scenarios**:
 
-1. **AC-001** — **Given** la app instalada con `build-info.json` de versión `V` y los archivos gestionados (excepto `build-info.json`) idénticos a los hashes de `updates/latest.json`, aunque el commit del manifiesto sea distinto, **When** la app termina de comprobar, **Then** el botón `Actualizar` no aparece en ninguna parte de la interfaz.
-2. **AC-002** — **Given** la app instalada con versión `V` y un `updates/latest.json` válido con versión distinta o con algún archivo gestionado (excepto `build-info.json`) con hash distinto o ausente, **When** se abre la app (o pasa el intervalo de comprobación), **Then** aparece un único botón `Actualizar` en la zona derecha de la barra superior, a la izquierda de `+ Nueva request`, sin acción previa del usuario y sin recargar la página.
-3. **AC-003** — **Given** la web abierta en un navegador, o el escritorio en desarrollo con `electron .` (sin empaquetar), **When** existe un commit nuevo en el repositorio, **Then** el botón `Actualizar` no se renderiza y no se hace ninguna petición a GitHub.
+1. **AC-001** — **Given** la app instalada con `build-info.json` de versión `V` y un `updates/latest.json` válido con la misma versión `V` (o una menor), aunque el commit del manifiesto o los hashes de los archivos gestionados sean distintos, **When** la app termina de comprobar, **Then** el botón `Actualizar` no aparece en ninguna parte de la interfaz.
+2. **AC-002** — **Given** la app instalada con versión `V` y un `updates/latest.json` válido con versión mayor que `V` (o con `build-info.json` ausente o corrupto), **When** se abre la app (o pasa el intervalo de comprobación), **Then** aparece un único botón `Actualizar` en la zona derecha de la barra superior, a la izquierda de `+ Nueva request`, sin acción previa del usuario y sin recargar la página.
+3. **AC-003** — **Given** el escritorio en desarrollo con `electron .` (sin empaquetar) o cualquier página sin el puente de escritorio (no existe versión web publicada), **When** existe una versión nueva en el repositorio, **Then** el botón `Actualizar` no se renderiza y no se hace ninguna petición a GitHub.
 4. **AC-004** — **Given** la app instalada sin conexión o con error de GitHub (404, 500, JSON inválido o manifiesto inexistente), **When** termina la comprobación, **Then** no aparece el botón, no se muestra ningún error ni aviso en pantalla, la app sigue funcionando y la comprobación se reintenta en el siguiente ciclo.
 
 ---
@@ -111,7 +111,7 @@ con actualización disponible, durante la descarga, durante el error y tras conf
 - Sin conexión al arrancar: la comprobación falla en silencio; se reintenta cada 30 minutos mientras la app esté abierta y no se muestra error.
 - `updates/latest.json` devuelto por la caché de GitHub: la comprobación usa la URL con un parámetro anticaché o `cache: 'no-store'` para evitar manifiestos viejos.
 - Commit nuevo sin `updates/` actualizado: CI en `main` lo bloquea; la app instalada no muestra botón si el manifiesto no existe o no es válido.
-- Commit que solo cambia documentación o specs: `pack-update` también se ejecuta; si los archivos compilados y la versión son idénticos, la app no muestra el botón porque compara versión y hashes de los archivos gestionados, no el commit del manifiesto. Si se sube la versión en `apps/desktop/package.json`, el botón aparece y la app actualiza `build-info.json` y se reinicia.
+- Commit que solo cambia documentación o specs: `pack-update` también se ejecuta; si la versión publicada en `updates/latest.json` es igual o menor que la instalada, la app no muestra el botón aunque cambien los hashes o el commit del manifiesto. Si se sube la versión en `apps/desktop/package.json`, el botón aparece y la app descarga solo los archivos con hash distinto, actualiza `build-info.json` y se reinicia.
 - Empate o carrera entre dos comprobaciones: solo hay una comprobación en curso; una comprobación no pisa el estado `downloading` ni `applying`.
 - El usuario está enviando una request o tiene cambios sin guardar cuando pulsa `Actualizar`: la confirmación avisa de que la app se reiniciará; si cancela, no pasa nada.
 - Instalación por máquina en `Program Files` sin permisos de escritura: la aplicación falla al aplicar y muestra el error de permisos; no deja archivos a medias.
@@ -120,6 +120,7 @@ con actualización disponible, durante la descarga, durante el error y tras conf
 - El manifiesto tiene `notes` largas o caracteres raros: se aceptan como texto plano, máximo 200 caracteres, sin mostrar HTML.
 - Usuario con la app abierta dos veces: el bloqueo de segunda instancia existente evita dos actualizadores a la vez.
 - El instalador NSIS no cambia en esta feature: una actualización no reemplaza el `.exe`, Electron, Node ni el desinstalador.
+- En Linux (AppImage y `.deb`), la carpeta de instalación es de solo lectura; desde la spec 012 el bootstrap carga el runtime escribible de `<userData>/runtime`, así que la misma actualización precompilada se aplica sin permisos de administrador.
 - La carpeta del repositorio con los archivos precompilados crece con cada commit: solo se guarda el último conjunto en `updates/files/`; el historial queda en Git.
 
 ## Requirements *(mandatory)*
@@ -130,8 +131,8 @@ con actualización disponible, durante la descarga, durante el error y tras conf
 - **FR-002**: El proyecto MUST ofrecer un comando `rushx pack-update` en `apps/desktop` que compile la salida a `updates/` desde los artefactos de `rush build`, con el commit de `HEAD` y hashes SHA-256 de cada archivo.
 - **FR-003**: `pack-update` MUST fallar con un mensaje en español y sin tocar `updates/` si falta la compilación, no hay commit de Git o el manifiesto resultante excede límites.
 - **FR-004**: CI en `main` MUST usar `fetch-depth: 0` y fallar si `updates/latest.json` no existe, no es válido, su `commit` no es actual ni ancestro de `GITHUB_SHA` o los archivos de runtime de `updates/files/**` (`main.cjs`, `preload.cjs`, `api.cjs` y `web/**`) no coinciden con la compilación actual de `apps/desktop`; el mensaje de error es el mismo de AC-013.
-- **FR-005**: La app de escritorio empaquetada MUST comprobar `updates/latest.json` del repositorio público `leonardoburgosd/httpmotion` al arrancar y cada 30 minutos, y MUST comparar la versión de `build-info.json` y los hashes de los archivos gestionados instalados (excepto `build-info.json`) con los del manifiesto.
-- **FR-006**: La app MUST mostrar un único botón `Actualizar` en la zona derecha de la barra superior solo cuando hay un manifiesto válido con versión distinta o algún archivo gestionado con hash distinto o ausente; MUST ocultarlo en navegador, en desarrollo, al día, sin conexión o con error de comprobación.
+- **FR-005**: La app de escritorio empaquetada MUST comprobar `updates/latest.json` del repositorio público `leonardoburgosd/httpmotion` al arrancar y cada 30 minutos, y MUST comparar la versión semántica de `build-info.json` con la versión del manifiesto.
+- **FR-006**: La app MUST mostrar un único botón `Actualizar` en la zona derecha de la barra superior solo cuando hay un manifiesto válido con versión mayor que la instalada (o si `build-info.json` falta o está corrupto); MUST ocultarlo en desarrollo, al día, con versión igual o menor, sin conexión o con error de comprobación. No existe versión web del producto.
 - **FR-007**: El botón MUST pedir confirmación antes de instalar y, si se cancela, MUST NOT descargar ni modificar nada.
 - **FR-008**: Al confirmar, la app MUST descargar desde GitHub solo los archivos del manifiesto cuyo hash no coincide con el local o que faltan, y MUST NOT descargar los idénticos.
 - **FR-009**: La app MUST verificar SHA-256 y tamaño de cada archivo descargado antes de reemplazar nada; si falla, MUST abortar sin tocar la instalación y mostrar el error de archivo dañado.
@@ -178,11 +179,11 @@ con actualización disponible, durante la descarga, durante el error y tras conf
 
 - `preload.cjs` expone `window.httpmotionUpdater: UpdateBridge` con `getState()`, `check()`, `install()` y `onStateChange(cb)`; no expone `ipcRenderer` ni APIs de Node.
 - La comprobación, descarga y aplicación viven en el proceso principal de Electron; la web solo pinta el estado. En desarrollo (`app.isPackaged === false`) el puente no se expone y no se hace ninguna petición.
-- `app.getAppPath()` (carpeta `resources/app`) es la raíz de archivos gestionados; el directorio de datos (`HTTPMOTION_DATA_DIR`) queda fuera.
+- Desde la spec 012, la app instalada arranca con `apps/desktop/bootstrap.cjs`, que carga `main.cjs` desde `<userData>/runtime` (`%APPDATA%\HttpMotion\runtime` en Windows y `~/.config/HttpMotion/runtime` en Linux) y expone `HTTPMOTION_RUNTIME_DIR`; `main.cjs` usa esa carpeta como raíz de archivos gestionados y conserva `app.getAppPath()` como respaldo para instalaciones 0.4.0 anteriores. El directorio de datos (`HTTPMOTION_DATA_DIR`) queda fuera.
 - Aplicar: descargar a `<temp>/httpmotion-update-<id>/`, verificar, copiar los archivos actuales que se van a reemplazar o borrar a `<temp>/httpmotion-update-<id>-backup/`, mover los nuevos, borrar obsoletos de `web/`, escribir `build-info.json`, borrar temporales y hacer `app.relaunch()` + `app.quit()` tras cerrar el API. Al arrancar se limpian temporales y se restaura el backup si existe uno sin completar.
 - `pack-update`: script `scripts/pack-update.mjs` añadido a los scripts de `apps/desktop/package.json`; requiere `rush build` y `prepare` previos; escribe `updates/latest.json` y `updates/files/**` en la raíz del repo y elimina el contenido anterior de `updates/files/`. `updates/` no está en `.gitignore`.
 - CI: `.github/workflows/ci.yml` usa `fetch-depth: 0` y añade un paso en `push` a `main` (después de `Rush build`) que ejecuta `scripts/verify-update.mjs`. La lógica vive en `scripts/verify-update-lib.mjs`: acepta `latest.json.commit === GITHUB_SHA` o un ancestro alcanzable con `git merge-base --is-ancestor`, compara `updates/files/**` con el manifiesto y con los artefactos recién construidos de `apps/desktop` (`main.cjs`, `preload.cjs`, `api.cjs`, `web/**`), y de `build-info.json` solo exige JSON válido con la versión de `apps/desktop/package.json`. En local usa `HEAD` cuando no existe `GITHUB_SHA`. El mensaje de error no cambia.
-- `prepare.mjs` copia `apps/desktop/updater-lib.cjs` a `apps/desktop/web/updater-lib.cjs`; `main.cjs` lo requiere desde `./web/updater-lib.cjs`. Así el archivo viaja dentro de `web/**` y las versiones anteriores instaladas (`0.3.0`) aceptan el manifiesto y el archivo al actualizar. `updater-lib.cjs` expone la función pura `isUpdateAvailable({ manifest, installedVersion, localHashes })`: devuelve verdadero si cambia la versión o algún archivo gestionado distinto de `build-info.json`.
+- `prepare.mjs` copia `apps/desktop/updater-lib.cjs` a `apps/desktop/web/updater-lib.cjs`; `main.cjs` lo requiere desde `./web/updater-lib.cjs`. Así el archivo viaja dentro de `web/**` y las versiones anteriores instaladas (`0.3.0`) aceptan el manifiesto y el archivo al actualizar. `updater-lib.cjs` expone la función pura `isUpdateAvailable({ manifest, installedVersion })`: devuelve verdadero solo si la versión del manifiesto es semánticamente mayor que la instalada, o si la instalada falta o es inválida. Los hashes de los archivos no deciden la visibilidad del botón: solo qué archivos se descargan al confirmar.
 - El instalador NSIS, `main.cjs` sin empaquetar y el icono del ejecutable no se actualizan por este canal.
 
 #### HTTP (`apps/api`)
@@ -222,7 +223,7 @@ con actualización disponible, durante la descarga, durante el error y tras conf
 - Actualizar el `.exe`, Electron, Node, el instalador NSIS, el desinstalador o el icono del ejecutable.
 - Canales beta, alfa, ramas distintas de `main`, rollback a versiones anteriores desde la interfaz ni historial de actualizaciones.
 - Soportar repositorios privados, otros propietarios del repositorio o URLs configurables por el usuario.
-- Actualizar la web abierta en un navegador o el escritorio en modo desarrollo.
+- Publicar o actualizar una versión web: el proyecto es solo de escritorio y el actualizador solo funciona en la app empaquetada.
 - Mostrar notas de la versión completas, changelog ni barra de progreso con porcentaje.
 - Guardar logs de actualización en el directorio de datos del usuario.
 
@@ -230,7 +231,7 @@ con actualización disponible, durante la descarga, durante el error y tras conf
 
 ### Measurable Outcomes
 
-- **SC-001**: En el 100 % de los arranques de la app instalada con versión distinta o algún archivo gestionado distinto o ausente respecto al manifiesto publicado, el botón `Actualizar` aparece sin acción del usuario; con la misma versión y archivos, sin conexión o en error, no aparece ningún botón ni aviso.
+- **SC-001**: En el 100 % de los arranques de la app instalada con una versión publicada mayor que la instalada, el botón `Actualizar` aparece sin acción del usuario; con la misma versión o una menor, sin conexión o en error, no aparece ningún botón ni aviso, aunque cambien archivos o el commit.
 - **SC-002**: En una actualización con archivos sin cambios, la app descarga solo los archivos con hash distinto o faltantes; 0 archivos idénticos se descargan.
 - **SC-003**: Tras aplicar una actualización fallida por hash o por escritura, el 100 % de los archivos gestionados queda como antes de intentarlo y los datos de usuario no se modifican en ningún caso.
 - **SC-004**: Tras una actualización correcta y el reinicio, la app muestra el commit nuevo en `build-info.json`, el botón desaparece y los flujos existentes funcionan.

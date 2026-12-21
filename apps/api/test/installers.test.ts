@@ -198,6 +198,8 @@ describe('Instaladores de Windows y Linux', () => {
   it('[AC-002] funciona sin Node', async () => {
     const desktopPackage = await readDesktopPackage();
     for (const file of [
+      'bootstrap.cjs',
+      'runtime-lib.cjs',
       'main.cjs',
       'preload.cjs',
       'api.cjs',
@@ -211,7 +213,7 @@ describe('Instaladores de Windows y Linux', () => {
     const main = await readFile(path.join(desktopDir, 'main.cjs'), 'utf8');
     expect(main).toContain('HTTPMOTION_DATA_DIR');
     expect(main).toContain("path.join(app.getPath('userData'), 'data')");
-    expect(main).toContain("require(path.join(__dirname, 'api.cjs'))");
+    expect(main).toContain("require(path.join(runtimeDir, 'api.cjs'))");
 
     const prepare = await readFile(path.join(desktopDir, 'scripts', 'prepare.mjs'), 'utf8');
     expect(prepare).toContain("'api.cjs'");
@@ -277,7 +279,7 @@ describe('Instaladores de Windows y Linux', () => {
     }
 
     const main = await readFile(path.join(desktopDir, 'main.cjs'), 'utf8');
-    expect(main).toContain("path.join(__dirname, 'assets', 'icon.png')");
+    expect(main).toContain("path.join(appRoot, 'assets', 'icon.png')");
     expect(main).toContain("path.join(app.getPath('userData'), 'data')");
   });
 

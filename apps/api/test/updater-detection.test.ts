@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 interface UpdaterLib {
+  compareVersions(first: unknown, second: unknown): number | null;
   isUpdateAvailable(options: {
     manifest?: unknown;
     installedVersion?: unknown;
@@ -43,54 +44,68 @@ function manifest(overrides: Record<string, unknown> = {}) {
 }
 
 describe('Detección de actualizaciones [AC-001] [AC-002] [AC-017]', () => {
-  it('[AC-001] no muestra actualización si versión y archivos gestionados coinciden aunque cambie el commit', () => {
+  it('[AC-001] no muestra actualización si la versión publicada es igual aunque cambien commit o archivos', () => {
     expect(
       lib.isUpdateAvailable({
         manifest: manifest({ commit: COMMIT_B }),
         installedVersion: '0.4.0',
         localHashes: {
-          'main.cjs': HASH_MAIN,
-          'web/index.html': HASH_WEB,
-          'build-info.json': '9'.repeat(64),
+          'main.cjs': '9'.repeat(64),
+          'web/index.html': null,
+          'build-info.json': '8'.repeat(64),
         },
       }),
     ).toBe(false);
   });
 
-  it('[AC-002] muestra actualización si un archivo cambia o falta aunque la versión sea la misma', () => {
-    expect(
-      lib.isUpdateAvailable({
-        manifest: manifest(),
-        installedVersion: '0.4.0',
-        localHashes: { 'main.cjs': HASH_MAIN, 'web/index.html': '9'.repeat(64) },
-      }),
-    ).toBe(true);
-
-    expect(
-      lib.isUpdateAvailable({
-        manifest: manifest(),
-        installedVersion: '0.4.0',
-        localHashes: { 'main.cjs': HASH_MAIN },
-      }),
-    ).toBe(true);
-
-    expect(
-      lib.isUpdateAvailable({
-        manifest: manifest(),
-        installedVersion: '0.4.0',
-        localHashes: { 'main.cjs': HASH_MAIN, 'web/index.html': null },
-      }),
-    ).toBe(true);
-  });
-
-  it('[AC-002] muestra actualización si la versión publicada cambia aunque los archivos sean idénticos', () => {
+  it('[AC-002] muestra actualización solo si la versión publicada es mayor que la instalada', () => {
     expect(
       lib.isUpdateAvailable({
         manifest: manifest({ version: '0.5.0' }),
         installedVersion: '0.4.0',
-        localHashes: { 'main.cjs': HASH_MAIN, 'web/index.html': HASH_WEB },
       }),
     ).toBe(true);
+    expect(
+      lib.isUpdateAvailable({
+        manifest: manifest({ version: '0.4.0' }),
+        installedVersion: '0.4.0',
+        localHashes: { 'main.cjs': '9'.repeat(64) },
+      }),
+    ).toBe(false);
+    expect(
+      lib.isUpdateAvailable({
+        manifest: manifest({ version: '0.3.0' }),
+        installedVersion: '0.4.0',
+      }),
+    ).toBe(false);
+    expect(
+      lib.isUpdateAvailable({
+        manifest: manifest({ version: '1.0.0' }),
+        installedVersion: '0.9.9',
+      }),
+    ).toBe(true);
+  });
+
+  it('[AC-002] compara versiones semánticas con prereléase', () => {
+    expect(lib.compareVersions('0.5.0', '0.4.0')).toBe(1);
+    expect(lib.compareVersions('0.4.0', '0.5.0')).toBe(-1);
+    expect(lib.compareVersions('0.5.0', '0.5.0')).toBe(0);
+    expect(lib.compareVersions('0.5.0-beta.1', '0.5.0')).toBe(-1);
+    expect(lib.compareVersions('0.5.0', '0.5.0-beta.1')).toBe(1);
+    expect(lib.compareVersions('no-valida', '0.4.0')).toBeNull();
+
+    expect(
+      lib.isUpdateAvailable({
+        manifest: manifest({ version: '0.5.0' }),
+        installedVersion: '0.5.0-beta.1',
+      }),
+    ).toBe(true);
+    expect(
+      lib.isUpdateAvailable({
+        manifest: manifest({ version: '0.5.0-beta.1' }),
+        installedVersion: '0.5.0',
+      }),
+    ).toBe(false);
   });
 
   it('[AC-017] muestra actualización con build-info ausente o corrupto', () => {
@@ -98,7 +113,12 @@ describe('Detección de actualizaciones [AC-001] [AC-002] [AC-017]', () => {
       lib.isUpdateAvailable({
         manifest: manifest(),
         installedVersion: 'desconocido',
-        localHashes: { 'main.cjs': HASH_MAIN, 'web/index.html': HASH_WEB },
+      }),
+    ).toBe(true);
+    expect(
+      lib.isUpdateAvailable({
+        manifest: manifest(),
+        installedVersion: null,
       }),
     ).toBe(true);
   });
@@ -106,11 +126,17 @@ describe('Detección de actualizaciones [AC-001] [AC-002] [AC-017]', () => {
   it('[AC-014] ignora manifiestos inválidos', () => {
     expect(lib.isUpdateAvailable({ manifest: null, installedVersion: '0.4.0' })).toBe(false);
     expect(
-      lib.isUpdateAvailable({ manifest: { version: '0.4.0', files: 'no' }, installedVersion: '0.4.0' }),
+      lib.isUpdateAvailable({ manifest: { version: '0.5.0', files: 'no' }, installedVersion: '0.4.0' }),
+    ).toBe(false);
+    expect(
+      lib.isUpdateAvailable({ manifest: manifest({ version: 'v1' }), installedVersion: '0.4.0' }),
+    ).toBe(false);
+    expect(
+      lib.isUpdateAvailable({ manifest: manifest({ version: '0.4.0' }), installedVersion: '0.4.0' }),
     ).toBe(false);
   });
 
-  it('[AC-013] incluye updater-lib.cjs dentro de web/ en el actualizador y empaquetado', async () => {
+  it('[AC-013] main decide por versión y descarga solo los archivos con hash distinto', async () => {
     const [main, prepare, verifyLib, desktopPackage] = await Promise.all([
       readFile(path.join(desktopDir, 'main.cjs'), 'utf8'),
       readFile(path.join(desktopDir, 'scripts', 'prepare.mjs'), 'utf8'),
@@ -118,9 +144,14 @@ describe('Detección de actualizaciones [AC-001] [AC-002] [AC-017]', () => {
       readFile(path.join(desktopDir, 'package.json'), 'utf8'),
     ]);
 
+    const checkBlock = main.slice(main.indexOf('const checkForUpdate'), main.indexOf('const rollbackFiles'));
     expect(main).toContain("require('./web/updater-lib.cjs')");
+    expect(checkBlock).toContain('installedVersion: installed.version');
+    expect(checkBlock).not.toContain('localHashes');
     expect(main).toContain('isUpdateAvailable');
+    expect(main).toContain('const toDownload = manifest.files.filter(');
     expect(main).not.toContain('manifest.commit === installed.commit');
+
     expect(prepare).toContain("'updater-lib.cjs'");
     expect(prepare).toContain(
       "await cp(path.join(desktopDir, 'updater-lib.cjs'), path.join(webTarget, 'updater-lib.cjs'));",

@@ -107,7 +107,7 @@ artefacto final y comprobando que contiene las tres variantes y el manifiesto.
 - Recompilar tras cambiar solo los archivos fuente (misma versión): los artefactos de esa plataforma se reemplazan; `installers.json` y `SHA256SUMS.txt` se regeneran desde los archivos presentes.
 - AppImage en sistemas sin FUSE: el AppImage funciona con `--appimage-extract-and-run`; no se cambia el formato.
 - Sin conexión a internet en la primera compilación: `electron-builder` necesita descargar binarios de Electron y puede fallar; el mensaje de error se muestra tal cual y no deja archivos parciales.
-- Actualizaciones precompiladas (spec 006): el AppImage es de solo lectura y el `.deb` se instala en `/usr`; los instaladores de Linux no aplican actualizaciones desde `updates/` en esta versión, se reinstala el instalador nuevo.
+- Actualizaciones precompiladas (spec 006 y spec 012): el AppImage es de solo lectura y el `.deb` se instala en `/opt`, pero el bootstrap carga la app desde `<userData>/runtime` (`~/.config/HttpMotion/runtime`), por lo que los instaladores de Linux también aplican actualizaciones desde `updates/` sin permisos de administrador. El instalador incluye `bootstrap.cjs` y `runtime-lib.cjs`.
 - Icono en Linux: se reutiliza el PNG de `apps/desktop/assets/icon.png` (spec 004) como icono del escritorio y la ventana; si falta, falla el empaquetado con el mensaje de la spec 004.
 - La versión de la app en ejecución (`build-info.json`) coincide con la del instalador generado; `updates/latest.json` (spec 006) usa la misma versión de `apps/desktop/package.json`.
 - El `.deb` declara como dependencias lo que pide Electron en Ubuntu/Debian (`libgtk-3-0`, `libnss3`, `libasound2`, `libgbm1` y similares) para que `apt` las resuelva al instalar.

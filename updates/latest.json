@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "commit": "e2188a20f92a3990b8b7ca778dc806eb60e50fd1",
+  "commit": "de8a5a44be606129fc140cc1f4d8c2303d3eb194",
   "version": "0.4.0",
-  "publishedAt": "2026-12-21T01:29:48.023Z",
-  "notes": "Actualización del commit e2188a2",
+  "publishedAt": "2026-12-21T01:39:09.927Z",
+  "notes": "Actualización del commit de8a5a4",
   "files": [
     {
       "path": "api.cjs",
@@ -12,23 +12,18 @@
     },
     {
       "path": "build-info.json",
-      "sha256": "bd232ce41621d3651fce33881a20ab93c93585f3e0c39ee87a90456cd7de78d3",
+      "sha256": "ed7800f04d619e97a71fa3b81dcadcd2f053761a0a750448d37df6836fcb2316",
       "size": 122
     },
     {
       "path": "main.cjs",
-      "sha256": "b7310cd399140bb7417bfd2362816190c2e21412aad3f3fd1465c745397fb288",
-      "size": 20668
+      "sha256": "8ca4290c106e644851abecbca6dd562e3e4b70e995bc0f761e71ad1e0a836cbe",
+      "size": 20628
     },
     {
       "path": "preload.cjs",
       "sha256": "11ff1e07b1173104c9f09db029fed9de2f6d7a0788d9f4e319fbe02db7b0a02a",
       "size": 2831
-    },
-    {
-      "path": "updater-lib.cjs",
-      "sha256": "a9432dc6d2767d715a2357d1eb8096a82e0023ba8a54fb41e04285a9653d68eb",
-      "size": 1135
     },
     {
       "path": "web/assets/index-8BsSUft2.css",
@@ -59,6 +54,11 @@
       "path": "web/index.html",
       "sha256": "d3e6249bf81e33d9c34c9f173eaa3e3feef481c39a23c455df47d1d51f63afc6",
       "size": 594
+    },
+    {
+      "path": "web/updater-lib.cjs",
+      "sha256": "a9432dc6d2767d715a2357d1eb8096a82e0023ba8a54fb41e04285a9653d68eb",
+      "size": 1135
     }
   ]
 }

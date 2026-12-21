@@ -141,8 +141,8 @@ compilación y comprobar que `pack-update` falla sin tocar `updates/`.
 - [x] T031 Extraer `isUpdateAvailable` a `apps/desktop/updater-lib.cjs`, usarlo en
   `apps/desktop/main.cjs` comparando versión y hashes locales de los archivos gestionados
   (ignorando `build-info.json`) en lugar de comparar el commit del manifiesto
-- [x] T032 Incluir `updater-lib.cjs` en `build.files`, `pack-update`, `verify-update-lib` y
-  rutas permitidas de `packages/shared/src/index.ts`
+- [x] T032 Copiar `updater-lib.cjs` a `web/updater-lib.cjs` en `prepare.mjs` para que viaje
+  dentro de `web/**` (ruta aceptada por versiones anteriores) e incluirlo en `build.files`
 - [x] T033 Subir la versión de `apps/desktop/package.json` a `0.4.0`, regenerar `updates/` y los
   instaladores de Windows y Linux
 - [x] T034 Añadir pruebas `[AC-001]`, `[AC-002]`, `[AC-013]`, `[AC-014]` y `[AC-017]` en

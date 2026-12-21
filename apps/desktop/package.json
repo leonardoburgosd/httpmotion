@@ -33,7 +33,6 @@
     "files": [
       "main.cjs",
       "preload.cjs",
-      "updater-lib.cjs",
       "api.cjs",
       "web/**/*",
       "assets/icon.png",

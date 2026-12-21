@@ -73,6 +73,7 @@ console.log('Copiando la web compilada…');
 const webTarget = path.join(desktopDir, 'web');
 await rm(webTarget, { recursive: true, force: true });
 await cp(webDist, webTarget, { recursive: true });
+await cp(path.join(desktopDir, 'updater-lib.cjs'), path.join(webTarget, 'updater-lib.cjs'));
 
 console.log('Escribiendo build-info.json…');
 const desktopPackage = JSON.parse(

@@ -110,19 +110,24 @@ describe('Detección de actualizaciones [AC-001] [AC-002] [AC-017]', () => {
     ).toBe(false);
   });
 
-  it('[AC-013] incluye updater-lib.cjs en el actualizador, empaquetado y verificación', async () => {
-    const [main, packUpdate, verifyLib, desktopPackage] = await Promise.all([
+  it('[AC-013] incluye updater-lib.cjs dentro de web/ en el actualizador y empaquetado', async () => {
+    const [main, prepare, verifyLib, desktopPackage] = await Promise.all([
       readFile(path.join(desktopDir, 'main.cjs'), 'utf8'),
-      readFile(path.join(desktopDir, 'scripts', 'pack-update.mjs'), 'utf8'),
+      readFile(path.join(desktopDir, 'scripts', 'prepare.mjs'), 'utf8'),
       readFile(path.join(desktopDir, 'scripts', 'verify-update-lib.mjs'), 'utf8'),
       readFile(path.join(desktopDir, 'package.json'), 'utf8'),
     ]);
 
-    expect(main).toContain("require('./updater-lib.cjs')");
+    expect(main).toContain("require('./web/updater-lib.cjs')");
     expect(main).toContain('isUpdateAvailable');
     expect(main).not.toContain('manifest.commit === installed.commit');
-    expect(packUpdate).toContain("updater-lib.cjs");
-    expect(verifyLib).toContain("'updater-lib.cjs'");
-    expect(JSON.parse(desktopPackage).build.files).toContain('updater-lib.cjs');
+    expect(prepare).toContain("'updater-lib.cjs'");
+    expect(prepare).toContain(
+      "await cp(path.join(desktopDir, 'updater-lib.cjs'), path.join(webTarget, 'updater-lib.cjs'));",
+    );
+    expect(verifyLib).toContain("'web'");
+    const files = JSON.parse(desktopPackage).build.files as string[];
+    expect(files).toContain('web/**/*');
+    expect(files).not.toContain('updater-lib.cjs');
   });
 });

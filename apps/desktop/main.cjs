@@ -5,7 +5,7 @@ const path = require('node:path');
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 
-const { isUpdateAvailable } = require('./updater-lib.cjs');
+const { isUpdateAvailable } = require('./web/updater-lib.cjs');
 
 app.setAppUserModelId('com.httpmotion.app');
 
@@ -26,13 +26,7 @@ if (!gotLock) {
   const UPDATE_BASE = 'https://raw.githubusercontent.com/leonardoburgosd/httpmotion/';
   const UPDATE_MANIFEST_URL = `${UPDATE_BASE}main/updates/latest.json`;
   const UPDATE_FILES_URL = `${UPDATE_BASE}main/updates/files/`;
-  const UPDATE_ALLOWED_FILES = [
-    'main.cjs',
-    'preload.cjs',
-    'updater-lib.cjs',
-    'api.cjs',
-    'build-info.json',
-  ];
+  const UPDATE_ALLOWED_FILES = ['main.cjs', 'preload.cjs', 'api.cjs', 'build-info.json'];
   const UPDATE_LIMITS = {
     maxFiles: 400,
     maxFileBytes: 10 * 1024 * 1024,

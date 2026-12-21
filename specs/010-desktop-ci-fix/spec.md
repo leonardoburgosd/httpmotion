@@ -51,7 +51,7 @@ del manifiesto no es actual ni ancestro.
 **Acceptance Scenarios**:
 
 1. **AC-001** — **Given** `updates/latest.json` con un `commit` de 40 hex que es igual a `GITHUB_SHA` o a un commit ancestro de `GITHUB_SHA` (por ejemplo el padre con el que se generó `updates/`), **When** CI ejecuta `Verify updates`, **Then** la verificación del commit se acepta; si el `commit` no es válido, no existe en el historial o no es ancestro del commit actual, la verificación falla.
-2. **AC-002** — **Given** el checkout de CI con `Rush build` ya ejecutado (que genera `api.cjs`, `web/` y `build-info.json` en `apps/desktop`), **When** se ejecuta `Verify updates`, **Then** compara `updates/files/main.cjs`, `preload.cjs`, `updater-lib.cjs`, `api.cjs` y `web/**` byte a byte con la salida recién compilada de `apps/desktop`; si falta un archivo, sobra un archivo o un hash/tamaño no coincide, falla; para `updates/files/build-info.json` solo exige que sea JSON válido y que su `version` coincida con `apps/desktop/package.json`, sin comparar `commit`, `builtAt` ni el hash del archivo.
+2. **AC-002** — **Given** el checkout de CI con `Rush build` ya ejecutado (que genera `api.cjs`, `web/` y `build-info.json` en `apps/desktop`), **When** se ejecuta `Verify updates`, **Then** compara `updates/files/main.cjs`, `preload.cjs`, `api.cjs` y `web/**` byte a byte con la salida recién compilada de `apps/desktop`; si falta un archivo, sobra un archivo o un hash/tamaño no coincide, falla; para `updates/files/build-info.json` solo exige que sea JSON válido y que su `version` coincida con `apps/desktop/package.json`, sin comparar `commit`, `builtAt` ni el hash del archivo.
 3. **AC-003** — **Given** cualquier fallo de la verificación (manifiesto ausente o inválido, `commit` no aceptado, archivo faltante, sobrante o distinto, o `build-info.json` con versión distinta), **When** termina `Verify updates`, **Then** el paso sale con código distinto de cero y muestra exactamente `La carpeta updates/ no corresponde al commit actual. Ejecuta "rushx pack-update" en apps/desktop y sube los cambios.`; si todo coincide, sale con código 0 y muestra `updates/ corresponde a la compilación actual y sus hashes son válidos.`
 4. **AC-004** — **Given** el repositorio en `main` después de implementar este spec, **When** se hace push a `main`, **Then** el workflow `CI` ejecuta `Rush install`, `Rush build`, `Verify updates`, `Rush test` y `Rush lint` y todos los pasos terminan en verde; el checkout usa historial completo (`fetch-depth: 0`) para poder comprobar la ancestría.
 
@@ -128,7 +128,7 @@ modificados.
 ### Functional Requirements
 
 - **FR-001**: `verify-update` MUST aceptar un manifiesto cuyo `commit` sea `GITHUB_SHA` (o `HEAD` en local) o un ancestro alcanzable de ese commit, usando historial completo de Git; MUST rechazar un `commit` inválido, inexistente o no ancestro.
-- **FR-002**: `verify-update` MUST comparar los archivos de runtime de `updates/files/**` (`main.cjs`, `preload.cjs`, `updater-lib.cjs`, `api.cjs` y `web/**`) con la salida recién construida en `apps/desktop`, y MUST comprobar que el manifiesto lista exactamente los archivos presentes; para `build-info.json` MUST exigir solo JSON válido y `version` igual a `apps/desktop/package.json`.
+- **FR-002**: `verify-update` MUST comparar los archivos de runtime de `updates/files/**` (`main.cjs`, `preload.cjs`, `api.cjs` y `web/**`) con la salida recién construida en `apps/desktop`, y MUST comprobar que el manifiesto lista exactamente los archivos presentes; para `build-info.json` MUST exigir solo JSON válido y `version` igual a `apps/desktop/package.json`.
 - **FR-003**: Ante cualquier fallo de verificación, el comando MUST salir con código distinto de cero, MUST mostrar el mensaje `La carpeta updates/ no corresponde al commit actual. Ejecuta "rushx pack-update" en apps/desktop y sube los cambios.` y MUST NOT modificar archivos; en éxito MUST salir con 0 y mostrar `updates/ corresponde a la compilación actual y sus hashes son válidos.`
 - **FR-004**: El workflow `.github/workflows/ci.yml` MUST usar `fetch-depth: 0`, MUST ejecutar `Verify updates` después de `Rush build` en push a `main`, y MUST mantener `Rush install`, `Rush build`, `Rush test` y `Rush lint` como puertas del proyecto.
 - **FR-005**: Los workflows MUST ser de escritorio: MUST NOT incluir despliegue/publicación web, hosting, `secrets.*`, `git push` ni release de GitHub; `Installers` sigue siendo el único que publica un artefacto (instaladores de escritorio).
@@ -152,7 +152,7 @@ modificados.
     `manifestCommit === expectedCommit` o si `isAncestor(manifestCommit, expectedCommit)` es
     verdadero; valida formato 40 hex.
   - `compareRuntimeArtifacts({ updatesFilesDir, desktopBuildDir, desktopDir, version })`:
-    - exige `main.cjs`, `preload.cjs`, `updater-lib.cjs`, `api.cjs` y `web/**` idénticos byte a byte entre
+    - exige `main.cjs`, `preload.cjs`, `api.cjs` y `web/**` idénticos byte a byte entre
       `updates/files` y la salida de `apps/desktop`;
     - exige que el conjunto de archivos de `web/**` sea exactamente igual en ambos lados
       (mismos nombres relativos, sin faltantes ni sobrantes);
@@ -208,7 +208,7 @@ modificados.
   el `commit` del manifiesto si es igual o ancestro.
 - **Commit del manifiesto**: SHA de 40 hex guardado en `updates/latest.json` al ejecutar
   `rushx pack-update`, normalmente el `HEAD` anterior al commit que incluye `updates/`.
-- **Artefactos de runtime**: `main.cjs`, `preload.cjs`, `updater-lib.cjs`, `api.cjs`, `web/**` y `build-info.json`
+- **Artefactos de runtime**: `main.cjs`, `preload.cjs`, `api.cjs`, `web/**` y `build-info.json`
   que viajan en `updates/files/` y se comparan con la compilación de `apps/desktop`.
 - **Verificación de actualización**: paso de CI/local que acepta o rechaza `updates/` y produce
   el mensaje de error o éxito definido.

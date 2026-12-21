@@ -303,7 +303,6 @@ export const UPDATE_LIMITS = {
 const UPDATE_ALLOWED_FILES: readonly string[] = [
   'main.cjs',
   'preload.cjs',
-  'updater-lib.cjs',
   'api.cjs',
   'build-info.json',
 ];

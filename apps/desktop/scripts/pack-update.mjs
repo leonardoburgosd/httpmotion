@@ -72,7 +72,6 @@ async function main() {
   for (const [target, label] of [
     [path.join(desktopDir, 'main.cjs'), 'apps/desktop/main.cjs'],
     [path.join(desktopDir, 'preload.cjs'), 'apps/desktop/preload.cjs'],
-    [path.join(desktopDir, 'updater-lib.cjs'), 'apps/desktop/updater-lib.cjs'],
     [path.join(desktopDir, 'api.cjs'), 'apps/desktop/api.cjs'],
     [path.join(desktopDir, 'web', 'index.html'), 'apps/desktop/web/index.html'],
   ]) {
@@ -103,7 +102,6 @@ async function main() {
   try {
     await cp(path.join(desktopDir, 'main.cjs'), path.join(stagingDir, 'main.cjs'));
     await cp(path.join(desktopDir, 'preload.cjs'), path.join(stagingDir, 'preload.cjs'));
-    await cp(path.join(desktopDir, 'updater-lib.cjs'), path.join(stagingDir, 'updater-lib.cjs'));
     await cp(path.join(desktopDir, 'api.cjs'), path.join(stagingDir, 'api.cjs'));
     await writeFile(
       path.join(stagingDir, 'build-info.json'),

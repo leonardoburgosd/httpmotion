@@ -5,6 +5,8 @@ const path = require('node:path');
 
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
 
+const { isUpdateAvailable } = require('./updater-lib.cjs');
+
 app.setAppUserModelId('com.httpmotion.app');
 
 const gotLock = app.requestSingleInstanceLock();
@@ -24,7 +26,13 @@ if (!gotLock) {
   const UPDATE_BASE = 'https://raw.githubusercontent.com/leonardoburgosd/httpmotion/';
   const UPDATE_MANIFEST_URL = `${UPDATE_BASE}main/updates/latest.json`;
   const UPDATE_FILES_URL = `${UPDATE_BASE}main/updates/files/`;
-  const UPDATE_ALLOWED_FILES = ['main.cjs', 'preload.cjs', 'api.cjs', 'build-info.json'];
+  const UPDATE_ALLOWED_FILES = [
+    'main.cjs',
+    'preload.cjs',
+    'updater-lib.cjs',
+    'api.cjs',
+    'build-info.json',
+  ];
   const UPDATE_LIMITS = {
     maxFiles: 400,
     maxFileBytes: 10 * 1024 * 1024,
@@ -199,8 +207,21 @@ if (!gotLock) {
         const manifest = parseManifest(await response.json());
         if (!manifest) throw new Error('Manifiesto inválido');
         const installed = await readInstalledBuildInfo();
+        const localHashes = {};
+        for (const file of manifest.files) {
+          if (file.path === 'build-info.json') continue;
+          localHashes[file.path] = await hashFile(
+            path.join(app.getAppPath(), ...file.path.split('/')),
+          );
+        }
 
-        if (manifest.commit === installed.commit) {
+        if (
+          !isUpdateAvailable({
+            manifest,
+            installedVersion: installed.version,
+            localHashes,
+          })
+        ) {
           updateManifest = null;
           publishUpdateState({ ...INITIAL_UPDATE_STATE });
         } else {

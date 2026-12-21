@@ -9,6 +9,17 @@ import {
   type SourceEndpoint,
 } from '@httpmotion/shared';
 
+import {
+  buildCSharpBody,
+  createCSharpCatalog,
+  findFromBodyParameterType,
+  maskCSharpCode,
+  namespaceAt,
+  stripCSharpComments,
+  type CSharpCatalog,
+  type CSharpSourceFile,
+} from './csharp-body.js';
+
 /** Folders that never hold application sources and can be huge. */
 const SKIPPED_DIRECTORIES = new Set([
   'node_modules',
@@ -69,10 +80,9 @@ function expandRoute(route: string, controller: string, action: string): string 
 }
 
 /** Text from an index up to the end of that declaration (`;` or `{`). */
-function signatureAfter(source: string, index: number): string {
-  const tail = source.slice(index, index + 600);
-  const end = tail.search(/[;{]/);
-  return end === -1 ? tail : tail.slice(0, end);
+function signatureAfter(source: string, code: string, index: number): string {
+  const end = code.slice(index).search(/[;{]/);
+  return end === -1 ? source.slice(index) : source.slice(index, index + end);
 }
 
 /**
@@ -131,9 +141,10 @@ function attributeBlockBefore(source: string, index: number): string {
 }
 
 /** ASP.NET Core controllers (`[HttpGet]`, `[Route]`) and minimal APIs (`MapGet`). */
-function parseCSharp(source: string, file: string): SourceEndpoint[] {
+function parseCSharp(source: string, file: string, catalog: CSharpCatalog | null): SourceEndpoint[] {
   const endpoints: SourceEndpoint[] = [];
-  const text = stripComments(source);
+  const text = stripCSharpComments(source);
+  const code = maskCSharpCode(source);
 
   interface ClassInfo {
     index: number;
@@ -178,7 +189,7 @@ function parseCSharp(source: string, file: string): SourceEndpoint[] {
     const attributeRoute = /["']([^"']*)["']/.exec(action[2] ?? '')?.[1] ?? '';
     const block = `${attributeBlockBefore(text, action.index)}${action[0]}`;
     const blockRoute = /\[Route\s*\(\s*"([^"]*)"\s*\)/.exec(block)?.[1] ?? '';
-    const tail = signatureAfter(text, action.index + action[0].length);
+    const tail = signatureAfter(text, code, action.index + action[0].length);
     const methodName =
       /\b(?:public|internal|protected|private)\s+(?:static\s+)?(?:async\s+)?[\w<>[\],?.]+\s+(\w+)\s*\(/.exec(
         tail,
@@ -189,7 +200,19 @@ function parseCSharp(source: string, file: string): SourceEndpoint[] {
     const route = expandRoute(attributeRoute || blockRoute, controller, methodName);
     const base = expandRoute(owner?.route ?? '', controller, methodName);
     const authorize = owner?.authorize === true || /\[Authorize\b/.test(block);
-    const hasBody = /\[FromBody\]/.test(tail);
+    const fromBodyType = findFromBodyParameterType(tail);
+    let raw = '{}';
+    if (fromBodyType !== null && catalog !== null && fromBodyType !== '') {
+      try {
+        raw = buildCSharpBody(catalog, {
+          typeText: fromBodyType,
+          controllerNamespace: namespaceAt(source, action.index),
+          controllerFile: file,
+        }).raw;
+      } catch {
+        raw = '{}';
+      }
+    }
 
     endpoints.push({
       file,
@@ -201,7 +224,7 @@ function parseCSharp(source: string, file: string): SourceEndpoint[] {
       ...(authorize
         ? { headers: [{ id: createId(), key: 'Authorization', value: 'Bearer ', enabled: true }] }
         : {}),
-      ...(hasBody ? { body: { mode: 'json' as const, raw: '{}' } } : {}),
+      ...(fromBodyType !== null ? { body: { mode: 'json' as const, raw } } : {}),
     });
   }
 
@@ -343,6 +366,11 @@ function isTestFile(fileName: string): boolean {
 export async function scanEndpoints(rootPath: string): Promise<SourceEndpoint[]> {
   const root = path.resolve(rootPath);
   const endpoints: SourceEndpoint[] = [];
+  const csSources: CSharpSourceFile[] = [];
+  const batches: Array<
+    | { kind: 'cs'; relativePath: string; content: string }
+    | { kind: 'endpoints'; endpoints: SourceEndpoint[] }
+  > = [];
   let filesRead = 0;
 
   async function walk(directory: string, depth: number): Promise<void> {
@@ -379,8 +407,9 @@ export async function scanEndpoints(rootPath: string): Promise<SourceEndpoint[]>
       const relative = toPosix(path.relative(root, fullPath));
 
       if (requestFile) {
+        const parsed: SourceEndpoint[] = [];
         for (const request of parseHttpFile(content)) {
-          endpoints.push({
+          parsed.push({
             file: relative,
             line: 0,
             method: request.method,
@@ -391,15 +420,30 @@ export async function scanEndpoints(rootPath: string): Promise<SourceEndpoint[]>
             body: request.body,
           });
         }
+        batches.push({ kind: 'endpoints', endpoints: parsed });
       } else if (extension === '.cs') {
-        endpoints.push(...parseCSharp(content, relative));
+        csSources.push({ relativePath: relative, content });
+        batches.push({ kind: 'cs', relativePath: relative, content });
       } else {
-        endpoints.push(...parseJavaScript(content, relative));
+        batches.push({ kind: 'endpoints', endpoints: parseJavaScript(content, relative) });
       }
     }
   }
 
   await walk(root, 0);
+
+  const catalog = createCSharpCatalog(csSources);
+  for (const batch of batches) {
+    if (batch.kind === 'endpoints') {
+      endpoints.push(...batch.endpoints);
+      continue;
+    }
+    try {
+      endpoints.push(...parseCSharp(batch.content, batch.relativePath, catalog));
+    } catch {
+      // Un archivo C# malformado no debe tumbar el resto del escaneo.
+    }
+  }
 
   return endpoints
     .slice(0, MAX_ENDPOINTS)

@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "commit": "effc51676d1f47e0a106e85750f5168e4cd27810",
-  "version": "0.2.0",
-  "publishedAt": "2026-12-20T23:46:01.185Z",
-  "notes": "Selector de método con colores, icono más grande y verificación de CI corregida.",
+  "commit": "689ed9cca29c474bffd5e3ad3ed337b1a07b62ca",
+  "version": "0.3.0",
+  "publishedAt": "2026-12-21T01:09:35.580Z",
+  "notes": "Actualización del commit 689ed9c",
   "files": [
     {
       "path": "api.cjs",
-      "sha256": "3bc62f5b3da4e460daf6e21361e1db544d8d6789589c26b95f3ef0f1ff24a94b",
-      "size": 1254498
+      "sha256": "f99eb5a3750225566a15c48bb2c96f448b0b1c7b02f4a6d01076f4906f773eb6",
+      "size": 1299621
     },
     {
       "path": "build-info.json",
-      "sha256": "10d032df8cd45569bd4aae9fcde1fc10e8bbc52bd171e4de4397135564fe0534",
+      "sha256": "32bbf5bcfa6f71a04970a57b313762144dc31843ff4f2fdf208b0b2f27ff20c3",
       "size": 122
     },
     {

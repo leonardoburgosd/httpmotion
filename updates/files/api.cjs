@@ -25317,6 +25317,1542 @@ async function testAiConnection() {
 // ../api/dist/endpoints.js
 var import_promises3 = require("node:fs/promises");
 var import_node_path3 = __toESM(require("node:path"), 1);
+
+// ../api/dist/csharp-body.js
+var CSharpBodyLimits = {
+  maxDepth: 4,
+  maxChars: 2e4,
+  fallbackRaw: "{}",
+  indent: 2
+};
+var TYPE_KEYWORDS = /* @__PURE__ */ new Set(["class", "struct", "interface", "enum", "record"]);
+var MODIFIER_WORDS = /* @__PURE__ */ new Set([
+  "public",
+  "private",
+  "protected",
+  "internal",
+  "static",
+  "readonly",
+  "sealed",
+  "abstract",
+  "virtual",
+  "override",
+  "partial",
+  "new",
+  "extern",
+  "unsafe",
+  "async",
+  "required",
+  "volatile",
+  "const",
+  "fixed",
+  "ref",
+  "scoped",
+  "file"
+]);
+var PARAMETER_MODIFIERS = /* @__PURE__ */ new Set([
+  "this",
+  "ref",
+  "out",
+  "in",
+  "params",
+  "scoped",
+  "readonly"
+]);
+var COLLECTION_NAMES = /* @__PURE__ */ new Set([
+  "List",
+  "IList",
+  "ICollection",
+  "IEnumerable",
+  "IReadOnlyList",
+  "IReadOnlyCollection",
+  "HashSet",
+  "ISet",
+  "Collection"
+]);
+var DICTIONARY_NAMES = /* @__PURE__ */ new Set([
+  "Dictionary",
+  "IDictionary",
+  "IReadOnlyDictionary",
+  "SortedDictionary"
+]);
+var TEXT_TYPES = /* @__PURE__ */ new Set([
+  "string",
+  "char",
+  "guid",
+  "datetime",
+  "datetimeoffset",
+  "dateonly",
+  "timeonly",
+  "timespan",
+  "uri"
+]);
+var NUMBER_TYPES = /* @__PURE__ */ new Set([
+  "int",
+  "int32",
+  "long",
+  "int64",
+  "short",
+  "int16",
+  "byte",
+  "uint",
+  "uint32",
+  "ulong",
+  "uint64",
+  "ushort",
+  "uint16",
+  "sbyte",
+  "float",
+  "single",
+  "double",
+  "decimal",
+  "nint",
+  "nuint"
+]);
+function compareStrings(left, right) {
+  if (left < right)
+    return -1;
+  if (left > right)
+    return 1;
+  return 0;
+}
+function stringStartAt(source, index) {
+  let cursor = index;
+  let dollars = 0;
+  let ats = 0;
+  while (cursor < source.length && (source[cursor] === "$" || source[cursor] === "@")) {
+    if (source[cursor] === "$")
+      dollars += 1;
+    else
+      ats += 1;
+    cursor += 1;
+  }
+  if (source[cursor] !== '"')
+    return null;
+  let quoteCount = 0;
+  while (source[cursor + quoteCount] === '"')
+    quoteCount += 1;
+  return {
+    quoteIndex: cursor,
+    quoteCount,
+    verbatim: ats > 0,
+    interpolated: dollars > 0,
+    raw: quoteCount >= 3
+  };
+}
+function findStringEnd(source, start) {
+  const quoteEnd = start.quoteIndex + start.quoteCount;
+  if (start.raw) {
+    let cursor2 = quoteEnd;
+    while (cursor2 < source.length) {
+      if (source[cursor2] === '"') {
+        let run = 0;
+        while (source[cursor2 + run] === '"')
+          run += 1;
+        if (run >= start.quoteCount)
+          return cursor2 + run;
+        cursor2 += run;
+        continue;
+      }
+      cursor2 += 1;
+    }
+    return source.length;
+  }
+  if (start.verbatim) {
+    let cursor2 = quoteEnd;
+    while (cursor2 < source.length) {
+      if (source[cursor2] === '"') {
+        if (source[cursor2 + 1] === '"') {
+          cursor2 += 2;
+          continue;
+        }
+        return cursor2 + 1;
+      }
+      cursor2 += 1;
+    }
+    return source.length;
+  }
+  let cursor = quoteEnd;
+  while (cursor < source.length) {
+    const ch = source[cursor];
+    if (ch === "\\") {
+      cursor += 2;
+      continue;
+    }
+    if (ch === '"')
+      return cursor + 1;
+    if (ch === "\n" || ch === "\r")
+      return cursor;
+    cursor += 1;
+  }
+  return source.length;
+}
+function findCharEnd(source, start) {
+  let cursor = start + 1;
+  while (cursor < source.length) {
+    const ch = source[cursor];
+    if (ch === "\\") {
+      cursor += 2;
+      continue;
+    }
+    if (ch === "'")
+      return cursor + 1;
+    if (ch === "\n" || ch === "\r")
+      return cursor;
+    cursor += 1;
+  }
+  return source.length;
+}
+function maskSource(source, maskStrings) {
+  const out = [];
+  const pushMasked = (segment) => {
+    for (let index = 0; index < segment.length; index += 1) {
+      const ch = segment[index] ?? "";
+      out.push(ch === "\n" || ch === "\r" ? ch : " ");
+    }
+  };
+  let i = 0;
+  while (i < source.length) {
+    const ch = source[i] ?? "";
+    const next = source[i + 1] ?? "";
+    if (ch === "/" && next === "/") {
+      let j = i;
+      while (j < source.length && source[j] !== "\n" && source[j] !== "\r")
+        j += 1;
+      pushMasked(source.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      let j = i + 2;
+      while (j < source.length && !(source[j] === "*" && source[j + 1] === "/"))
+        j += 1;
+      if (j < source.length)
+        j += 2;
+      pushMasked(source.slice(i, j));
+      i = j;
+      continue;
+    }
+    const stringStart = stringStartAt(source, i);
+    if (stringStart) {
+      const end = findStringEnd(source, stringStart);
+      const segment = source.slice(i, end);
+      if (maskStrings)
+        pushMasked(segment);
+      else
+        out.push(segment);
+      i = end;
+      continue;
+    }
+    if (ch === "'") {
+      const end = findCharEnd(source, i);
+      const segment = source.slice(i, end);
+      if (maskStrings)
+        pushMasked(segment);
+      else
+        out.push(segment);
+      i = end;
+      continue;
+    }
+    out.push(ch);
+    i += 1;
+  }
+  return out.join("");
+}
+function stripCSharpComments(source) {
+  return maskSource(source, false);
+}
+function maskCSharpCode(source) {
+  return maskSource(source, true);
+}
+function isIdentifierStart(ch) {
+  return ch === "_" || /[\p{L}]/u.test(ch);
+}
+function isIdentifierPart(ch) {
+  return ch === "_" || /[\p{L}\p{N}]/u.test(ch);
+}
+function tokenize(code) {
+  const tokens = [];
+  let i = 0;
+  while (i < code.length) {
+    const ch = code[i] ?? "";
+    if (/\s/.test(ch)) {
+      i += 1;
+      continue;
+    }
+    if (ch === "@" && isIdentifierStart(code[i + 1] ?? "")) {
+      const start = i;
+      i += 2;
+      while (i < code.length && isIdentifierPart(code[i] ?? ""))
+        i += 1;
+      tokens.push({ text: code.slice(start, i), index: start, end: i, kind: "id" });
+      continue;
+    }
+    if (isIdentifierStart(ch)) {
+      const start = i;
+      i += 1;
+      while (i < code.length && isIdentifierPart(code[i] ?? ""))
+        i += 1;
+      tokens.push({ text: code.slice(start, i), index: start, end: i, kind: "id" });
+      continue;
+    }
+    if (/[0-9]/.test(ch)) {
+      const start = i;
+      i += 1;
+      while (i < code.length && /[0-9A-Za-z_.]/.test(code[i] ?? ""))
+        i += 1;
+      tokens.push({ text: code.slice(start, i), index: start, end: i, kind: "number" });
+      continue;
+    }
+    if (ch === "=" && code[i + 1] === ">") {
+      tokens.push({ text: "=>", index: i, end: i + 2, kind: "symbol" });
+      i += 2;
+      continue;
+    }
+    if (ch === ":" && code[i + 1] === ":") {
+      tokens.push({ text: "::", index: i, end: i + 2, kind: "symbol" });
+      i += 2;
+      continue;
+    }
+    tokens.push({ text: ch, index: i, end: i + 1, kind: "symbol" });
+    i += 1;
+  }
+  return tokens;
+}
+function cleanIdentifier(text) {
+  return text.startsWith("@") ? text.slice(1) : text;
+}
+function findMatching(tokens, openIndex, openChar, closeChar, limit = tokens.length) {
+  let depth = 0;
+  for (let i = openIndex; i < limit; i += 1) {
+    const text = tokens[i]?.text;
+    if (text === openChar)
+      depth += 1;
+    else if (text === closeChar) {
+      depth -= 1;
+      if (depth === 0)
+        return i;
+    }
+  }
+  return -1;
+}
+function skipAngles(tokens, openIndex) {
+  let depth = 0;
+  for (let i = openIndex; i < tokens.length; i += 1) {
+    const text = tokens[i]?.text;
+    if (text === "<")
+      depth += 1;
+    else if (text === ">") {
+      depth -= 1;
+      if (depth === 0)
+        return i + 1;
+    }
+  }
+  return tokens.length;
+}
+function skipToSemicolonToken(tokens, start, end) {
+  let braces = 0;
+  let parens = 0;
+  let brackets = 0;
+  for (let i = start; i < end; i += 1) {
+    const text = tokens[i]?.text;
+    if (text === "{")
+      braces += 1;
+    else if (text === "}") {
+      if (braces > 0)
+        braces -= 1;
+    } else if (text === "(")
+      parens += 1;
+    else if (text === ")") {
+      if (parens > 0)
+        parens -= 1;
+    } else if (text === "[")
+      brackets += 1;
+    else if (text === "]") {
+      if (brackets > 0)
+        brackets -= 1;
+    } else if (text === ";" && braces === 0 && parens === 0 && brackets === 0) {
+      return i + 1;
+    }
+  }
+  return end;
+}
+function skipMemberDeclaration(tokens, start, end) {
+  let braces = 0;
+  let parens = 0;
+  let brackets = 0;
+  for (let i = start; i < end; i += 1) {
+    const text = tokens[i]?.text;
+    if (text === "{") {
+      if (braces === 0 && parens === 0 && brackets === 0) {
+        const close = findMatching(tokens, i, "{", "}", end);
+        return close === -1 || close >= end ? end : close + 1;
+      }
+      braces += 1;
+    } else if (text === "}") {
+      if (braces > 0)
+        braces -= 1;
+    } else if (text === "(")
+      parens += 1;
+    else if (text === ")") {
+      if (parens > 0)
+        parens -= 1;
+    } else if (text === "[")
+      brackets += 1;
+    else if (text === "]") {
+      if (brackets > 0)
+        brackets -= 1;
+    } else if (text === ";" && braces === 0 && parens === 0 && brackets === 0) {
+      return i + 1;
+    }
+  }
+  return end;
+}
+function normalizeTypeText(text) {
+  return text.replace(/\s+/g, " ").trim().replace(/\s*(::|\.)\s*/g, "$1").replace(/\s*<\s*/g, "<").replace(/\s*>\s*/g, ">").replace(/\s*\[\s*/g, "[").replace(/\s*\]\s*/g, "]").replace(/\s*,\s*/g, ",").replace(/\s*\?\s*/g, "?").replace(/\s*\(\s*/g, "(").replace(/\s*\)\s*/g, ")");
+}
+function splitTopLevelText(input, delimiter) {
+  const parts = [];
+  let start = 0;
+  let parens = 0;
+  let brackets = 0;
+  let braces = 0;
+  let i = 0;
+  while (i < input.length) {
+    const ch = input[i] ?? "";
+    if (ch === '"' || ch === "@" && input[i + 1] === '"') {
+      const info = stringStartAt(input, i);
+      if (info) {
+        i = findStringEnd(input, info);
+        continue;
+      }
+    }
+    if (ch === "'") {
+      i = findCharEnd(input, i);
+      continue;
+    }
+    if (ch === "(")
+      parens += 1;
+    else if (ch === ")") {
+      if (parens > 0)
+        parens -= 1;
+    } else if (ch === "[")
+      brackets += 1;
+    else if (ch === "]") {
+      if (brackets > 0)
+        brackets -= 1;
+    } else if (ch === "{")
+      braces += 1;
+    else if (ch === "}") {
+      if (braces > 0)
+        braces -= 1;
+    } else if (ch === delimiter && parens === 0 && brackets === 0 && braces === 0) {
+      parts.push(input.slice(start, i));
+      start = i + 1;
+    }
+    i += 1;
+  }
+  parts.push(input.slice(start));
+  return parts;
+}
+function decodeCSharpString(raw, verbatim) {
+  if (verbatim)
+    return raw.replace(/""/g, '"');
+  return raw.replace(/\\(u[0-9a-fA-F]{4}|['"\\0abfnrtv])/g, (_match, code) => {
+    if (code.startsWith("u"))
+      return String.fromCharCode(Number.parseInt(code.slice(1), 16));
+    switch (code) {
+      case "0":
+        return "\0";
+      case "a":
+        return "\x07";
+      case "b":
+        return "\b";
+      case "f":
+        return "\f";
+      case "n":
+        return "\n";
+      case "r":
+        return "\r";
+      case "t":
+        return "	";
+      case "v":
+        return "\v";
+      default:
+        return code;
+    }
+  });
+}
+function firstStringLiteral(args) {
+  let i = 0;
+  while (i < args.length) {
+    const ch = args[i] ?? "";
+    if (ch === "@" && args[i + 1] === '"') {
+      let cursor = i + 2;
+      let raw = "";
+      while (cursor < args.length) {
+        if (args[cursor] === '"') {
+          if (args[cursor + 1] === '"') {
+            raw += '""';
+            cursor += 2;
+            continue;
+          }
+          return decodeCSharpString(raw, true);
+        }
+        raw += args[cursor] ?? "";
+        cursor += 1;
+      }
+      return decodeCSharpString(raw, true);
+    }
+    if (ch === '"') {
+      let cursor = i + 1;
+      let raw = "";
+      while (cursor < args.length) {
+        const c = args[cursor] ?? "";
+        if (c === "\\") {
+          raw += c + (args[cursor + 1] ?? "");
+          cursor += 2;
+          continue;
+        }
+        if (c === '"')
+          return decodeCSharpString(raw, false);
+        raw += c;
+        cursor += 1;
+      }
+      return decodeCSharpString(raw, false);
+    }
+    if (ch === "'") {
+      i = findCharEnd(args, i);
+      continue;
+    }
+    i += 1;
+  }
+  return null;
+}
+function parseAttributeGroup(content) {
+  const parsed = [];
+  for (const rawItem of splitTopLevelText(content, ",")) {
+    let item = rawItem.trim();
+    if (item === "")
+      continue;
+    const target = /^([A-Za-z_]\w*)\s*:(?!:)\s*/.exec(item);
+    if (target)
+      item = item.slice(target[0].length).trim();
+    const nameMatch = /^([A-Za-z_]\w*(?:\s*(?:\.|::)\s*[A-Za-z_]\w*)*)\s*/.exec(item);
+    if (!nameMatch)
+      continue;
+    const name = (nameMatch[1] ?? "").replace(/\s+/g, "");
+    const simpleName = name.split(/::|\./).pop() ?? name;
+    const rest = item.slice(nameMatch[0].length).trim();
+    let args = "";
+    if (rest.startsWith("(")) {
+      let depth = 0;
+      for (let i = 0; i < rest.length; i += 1) {
+        const ch = rest[i] ?? "";
+        if (ch === "(")
+          depth += 1;
+        else if (ch === ")") {
+          depth -= 1;
+          if (depth === 0) {
+            args = rest.slice(1, i);
+            break;
+          }
+        }
+      }
+    }
+    parsed.push({ name, simpleName, args });
+  }
+  return parsed;
+}
+function attributeMatches(attribute, expected) {
+  return attribute.simpleName === expected || attribute.simpleName === `${expected}Attribute`;
+}
+function parseAttributeEffects(groups) {
+  let explicitName = null;
+  let ignored = false;
+  for (const group of groups) {
+    for (const attribute of parseAttributeGroup(group)) {
+      if (attributeMatches(attribute, "JsonIgnore"))
+        ignored = true;
+      if (explicitName !== null)
+        continue;
+      if (attributeMatches(attribute, "JsonPropertyName") || attributeMatches(attribute, "JsonProperty")) {
+        const literal = firstStringLiteral(attribute.args);
+        if (literal !== null)
+          explicitName = literal;
+      }
+    }
+  }
+  return { explicitName, ignored };
+}
+function hasFromBodyAttribute(groups) {
+  for (const group of groups) {
+    for (const attribute of parseAttributeGroup(group)) {
+      if (attributeMatches(attribute, "FromBody"))
+        return true;
+    }
+  }
+  return false;
+}
+function isUpperChar(ch) {
+  return new RegExp("\\p{Lu}", "u").test(ch);
+}
+function camelCaseName(name) {
+  const chars = Array.from(name);
+  if (chars.length === 0 || !isUpperChar(chars[0] ?? ""))
+    return name;
+  for (let i = 0; i < chars.length; i += 1) {
+    const ch = chars[i] ?? "";
+    if (i === 1 && !isUpperChar(ch))
+      break;
+    const hasNext = i + 1 < chars.length;
+    if (i > 0 && hasNext && !isUpperChar(chars[i + 1] ?? ""))
+      break;
+    chars[i] = ch.toLowerCase();
+  }
+  return chars.join("");
+}
+function makeProperty(input) {
+  const effect = parseAttributeEffects(input.attributes);
+  const visibility = input.visibility ?? (input.modifiers?.has("public") === true ? "public" : "other");
+  const isStatic = input.isStatic ?? input.modifiers?.has("static") === true;
+  const explicitName = effect.explicitName;
+  const jsonName = explicitName ?? camelCaseName(input.declaredName);
+  return {
+    declaredName: input.declaredName,
+    typeText: input.typeText,
+    visibility,
+    isStatic,
+    hasGetter: input.hasGetter,
+    hasSetter: input.hasSetter,
+    isFieldOrEventOrIndexer: input.isIndexer,
+    explicitName,
+    jsonName,
+    ignored: effect.ignored,
+    isSerializable: visibility === "public" && !isStatic && input.hasGetter && input.hasSetter && !input.isIndexer && !effect.ignored,
+    order: input.order
+  };
+}
+function splitTokenRanges(tokens, start, end, delimiter) {
+  const ranges = [];
+  let rangeStart = start;
+  let angle = 0;
+  let paren = 0;
+  let bracket = 0;
+  let brace = 0;
+  for (let i = start; i < end; i += 1) {
+    const text = tokens[i]?.text;
+    if (text === "<")
+      angle += 1;
+    else if (text === ">") {
+      if (angle > 0)
+        angle -= 1;
+    } else if (text === "(")
+      paren += 1;
+    else if (text === ")") {
+      if (paren > 0)
+        paren -= 1;
+    } else if (text === "[")
+      bracket += 1;
+    else if (text === "]") {
+      if (bracket > 0)
+        bracket -= 1;
+    } else if (text === "{")
+      brace += 1;
+    else if (text === "}") {
+      if (brace > 0)
+        brace -= 1;
+    } else if (text === delimiter && angle === 0 && paren === 0 && bracket === 0 && brace === 0) {
+      ranges.push([rangeStart, i]);
+      rangeStart = i + 1;
+    }
+  }
+  ranges.push([rangeStart, end]);
+  return ranges;
+}
+function parseParameterSlice(tokens, commentFree, start, end) {
+  const attributes = [];
+  let i = start;
+  while (i < end) {
+    const token = tokens[i];
+    if (!token)
+      break;
+    if (token.text === "[") {
+      const close = findMatching(tokens, i, "[", "]", end);
+      if (close === -1 || close >= end)
+        break;
+      const closing = tokens[close];
+      if (closing)
+        attributes.push(commentFree.slice(token.end, closing.index));
+      i = close + 1;
+      continue;
+    }
+    if (PARAMETER_MODIFIERS.has(token.text)) {
+      i += 1;
+      continue;
+    }
+    break;
+  }
+  let limit = end;
+  let angle = 0;
+  let paren = 0;
+  let bracket = 0;
+  let brace = 0;
+  for (let j = i; j < end; j += 1) {
+    const text = tokens[j]?.text;
+    if (text === "<")
+      angle += 1;
+    else if (text === ">") {
+      if (angle > 0)
+        angle -= 1;
+    } else if (text === "(")
+      paren += 1;
+    else if (text === ")") {
+      if (paren > 0)
+        paren -= 1;
+    } else if (text === "[")
+      bracket += 1;
+    else if (text === "]") {
+      if (bracket > 0)
+        bracket -= 1;
+    } else if (text === "{")
+      brace += 1;
+    else if (text === "}") {
+      if (brace > 0)
+        brace -= 1;
+    } else if (text === "=" && angle === 0 && paren === 0 && bracket === 0 && brace === 0) {
+      limit = j;
+      break;
+    }
+  }
+  let nameIndex = -1;
+  for (let j = i; j < limit; j += 1) {
+    if (tokens[j]?.kind === "id")
+      nameIndex = j;
+  }
+  const first = tokens[i];
+  if (!first || i >= limit) {
+    return { hasFromBody: hasFromBodyAttribute(attributes), typeText: "", declaredName: "", attributes };
+  }
+  let typeText;
+  let declaredName = "";
+  if (nameIndex > i) {
+    const nameToken = tokens[nameIndex];
+    if (nameToken) {
+      typeText = normalizeTypeText(commentFree.slice(first.index, nameToken.index));
+      declaredName = cleanIdentifier(nameToken.text);
+    } else {
+      typeText = normalizeTypeText(commentFree.slice(first.index, tokens[limit - 1]?.end ?? first.end));
+    }
+  } else {
+    const last = tokens[limit - 1];
+    typeText = normalizeTypeText(commentFree.slice(first.index, last?.end ?? first.end));
+  }
+  return {
+    hasFromBody: hasFromBodyAttribute(attributes),
+    typeText,
+    declaredName,
+    attributes
+  };
+}
+function parameterProperties(tokens, commentFree, openIndex, closeIndex) {
+  const result = [];
+  for (const [start, end] of splitTokenRanges(tokens, openIndex + 1, closeIndex, ",")) {
+    if (start >= end)
+      continue;
+    const parsed = parseParameterSlice(tokens, commentFree, start, end);
+    if (parsed.declaredName === "" || parsed.typeText === "")
+      continue;
+    result.push(makeProperty({
+      declaredName: parsed.declaredName,
+      typeText: parsed.typeText,
+      visibility: "public",
+      isStatic: false,
+      hasGetter: true,
+      hasSetter: true,
+      isIndexer: false,
+      attributes: parsed.attributes,
+      order: result.length
+    }));
+  }
+  return result;
+}
+function findFromBodyParameterType(signature) {
+  const code = maskCSharpCode(signature);
+  const commentFree = stripCSharpComments(signature);
+  const tokens = tokenize(code);
+  let i = 0;
+  while (i < tokens.length && tokens[i]?.text === "[") {
+    const close2 = findMatching(tokens, i, "[", "]");
+    if (close2 === -1)
+      break;
+    i = close2 + 1;
+  }
+  while (i < tokens.length && tokens[i]?.text !== "(")
+    i += 1;
+  if (i >= tokens.length)
+    return null;
+  const close = findMatching(tokens, i, "(", ")");
+  if (close === -1)
+    return null;
+  let found = false;
+  let typeText = "";
+  for (const [start, end] of splitTokenRanges(tokens, i + 1, close, ",")) {
+    if (start >= end)
+      continue;
+    const parsed = parseParameterSlice(tokens, commentFree, start, end);
+    if (parsed.hasFromBody && !found) {
+      found = true;
+      typeText = parsed.typeText;
+    }
+  }
+  return found ? typeText : null;
+}
+function namespaceAt(source, index) {
+  const code = maskCSharpCode(source);
+  const tokens = tokenize(code);
+  let result = "";
+  const scanRange = (start, end, namespaceParts) => {
+    let i = start;
+    while (i < end) {
+      const token = tokens[i];
+      if (!token)
+        break;
+      if (token.text === "[") {
+        const close = findMatching(tokens, i, "[", "]", end);
+        if (close === -1 || close >= end)
+          return null;
+        i = close + 1;
+        continue;
+      }
+      if (token.text !== "namespace") {
+        i += 1;
+        continue;
+      }
+      const parts = [];
+      let j = i + 1;
+      while (j < end) {
+        const current = tokens[j];
+        if (!current || current.text === ";" || current.text === "{")
+          break;
+        if (current.kind === "id")
+          parts.push(cleanIdentifier(current.text));
+        j += 1;
+      }
+      const inner = [...namespaceParts, ...parts];
+      const delimiter = tokens[j];
+      if (delimiter?.text === ";") {
+        if (index >= token.index) {
+          const nested = scanRange(j + 1, end, inner);
+          return nested ?? inner.join(".");
+        }
+        return null;
+      }
+      if (delimiter?.text === "{") {
+        const close = findMatching(tokens, j, "{", "}", end);
+        const closeIndex = close === -1 || close >= end ? end : close;
+        const closePos = tokens[closeIndex]?.index ?? source.length;
+        if (index > delimiter.index && index < closePos) {
+          result = inner.join(".");
+          const nested = scanRange(j + 1, closeIndex, inner);
+          return nested ?? result;
+        }
+        i = closeIndex + 1;
+        continue;
+      }
+      i = j + 1;
+    }
+    return null;
+  };
+  result = scanRange(0, tokens.length, []) ?? result;
+  return result;
+}
+function parseHeader(tokens, sourceText, start, end) {
+  let angle = 0;
+  let bracket = 0;
+  let nameIndex = -1;
+  let hasThis = false;
+  for (let i = start; i < end; i += 1) {
+    const token = tokens[i];
+    if (!token)
+      continue;
+    if (token.text === "<")
+      angle += 1;
+    else if (token.text === ">") {
+      if (angle > 0)
+        angle -= 1;
+    } else if (token.text === "[")
+      bracket += 1;
+    else if (token.text === "]") {
+      if (bracket > 0)
+        bracket -= 1;
+    } else if (angle === 0 && bracket === 0 && token.kind === "id") {
+      nameIndex = i;
+      if (token.text === "this")
+        hasThis = true;
+    }
+  }
+  if (nameIndex <= start)
+    return null;
+  const first = tokens[start];
+  const nameToken = tokens[nameIndex];
+  if (!first || !nameToken)
+    return null;
+  const typeText = normalizeTypeText(sourceText.slice(first.index, nameToken.index));
+  if (typeText === "")
+    return null;
+  const declaredName = cleanIdentifier(nameToken.text);
+  return { declaredName, typeText, isIndexer: hasThis || declaredName === "this" };
+}
+function readAccessorFlags(tokens, start, end) {
+  let hasGetter = false;
+  let hasSetter = false;
+  let depth = 0;
+  for (let i = start; i < end; i += 1) {
+    const text = tokens[i]?.text;
+    if (text === "{")
+      depth += 1;
+    else if (text === "}") {
+      if (depth > 0)
+        depth -= 1;
+    } else if (depth === 0) {
+      if (text === "get")
+        hasGetter = true;
+      else if (text === "set" || text === "init")
+        hasSetter = true;
+    }
+  }
+  return { hasGetter, hasSetter };
+}
+function parseFile(file, declarations, enums) {
+  const commentFree = stripCSharpComments(file.content);
+  const code = maskCSharpCode(file.content);
+  const tokens = tokenize(code);
+  const parseTypeDeclaration = (keywordIndex, modifiers, namespaceParts, containerTypes) => {
+    const skipFromBrace = (braceIndex) => {
+      const close = findMatching(tokens, braceIndex, "{", "}");
+      return close === -1 ? tokens.length : close + 1;
+    };
+    const keyword = tokens[keywordIndex]?.text ?? "";
+    let j = keywordIndex;
+    let kind;
+    if (keyword === "record") {
+      const next = tokens[j + 1]?.text;
+      if (next === "class") {
+        kind = "record class";
+        j += 2;
+      } else if (next === "struct") {
+        kind = "record struct";
+        j += 2;
+      } else {
+        kind = "record";
+        j += 1;
+      }
+    } else if (keyword === "class" || keyword === "struct" || keyword === "interface") {
+      kind = keyword;
+      j += 1;
+    } else {
+      kind = "class";
+      j += 1;
+    }
+    const nameToken = tokens[j];
+    if (nameToken?.kind !== "id") {
+      const nextBrace = tokens.findIndex((token, index) => index > keywordIndex && token.text === "{");
+      const nextSemicolon = tokens.findIndex((token, index) => index > keywordIndex && token.text === ";");
+      return nextBrace !== -1 && (nextSemicolon === -1 || nextBrace < nextSemicolon) ? skipFromBrace(nextBrace) : nextSemicolon !== -1 ? nextSemicolon + 1 : tokens.length;
+    }
+    const name = cleanIdentifier(nameToken.text);
+    j += 1;
+    let openGeneric = false;
+    if (tokens[j]?.text === "<") {
+      openGeneric = true;
+      j = skipAngles(tokens, j);
+    }
+    let positionalParameters = [];
+    if (tokens[j]?.text === "(") {
+      const close = findMatching(tokens, j, "(", ")");
+      if (close !== -1) {
+        if (kind === "record" || kind === "record class" || kind === "record struct") {
+          positionalParameters = parameterProperties(tokens, commentFree, j, close);
+        }
+        j = close + 1;
+      } else {
+        j = tokens.length;
+      }
+    }
+    let baseType = null;
+    let bodyOpen = -1;
+    let semicolonIndex = -1;
+    let inWhere = false;
+    while (j < tokens.length) {
+      const token = tokens[j];
+      if (!token)
+        break;
+      const text = token.text;
+      if (text === "{") {
+        bodyOpen = j;
+        break;
+      }
+      if (text === ";") {
+        semicolonIndex = j;
+        break;
+      }
+      if (text === "where") {
+        inWhere = true;
+        j += 1;
+        continue;
+      }
+      if (text === ":" && !inWhere && baseType === null) {
+        let k = j + 1;
+        let angleDepth = 0;
+        while (k < tokens.length) {
+          const current = tokens[k];
+          if (!current)
+            break;
+          const currentText = current.text;
+          if (angleDepth === 0 && (currentText === "{" || currentText === ";" || currentText === "where" || currentText === "(")) {
+            break;
+          }
+          if (angleDepth === 0 && currentText === ",")
+            break;
+          if (currentText === "<")
+            angleDepth += 1;
+          else if (currentText === ">") {
+            if (angleDepth > 0)
+              angleDepth -= 1;
+          }
+          k += 1;
+        }
+        const firstBase = tokens[j + 1];
+        const lastBase = tokens[k - 1];
+        if (firstBase && lastBase && j + 1 <= k - 1) {
+          baseType = normalizeTypeText(commentFree.slice(firstBase.index, lastBase.end));
+        }
+        let m = k;
+        let depth = 0;
+        while (m < tokens.length) {
+          const current = tokens[m];
+          if (!current)
+            break;
+          const currentText = current.text;
+          if (depth === 0 && (currentText === "{" || currentText === ";" || currentText === "where")) {
+            break;
+          }
+          if (currentText === "<")
+            depth += 1;
+          else if (currentText === ">") {
+            if (depth > 0)
+              depth -= 1;
+          }
+          m += 1;
+        }
+        j = m;
+        continue;
+      }
+      j += 1;
+    }
+    const ns = namespaceParts.join(".");
+    const fullName = [...namespaceParts, ...containerTypes, name].filter((part) => part !== "").join(".");
+    if (kind === "class" && keyword === "enum") {
+      enums.push({ name, fullName });
+      if (bodyOpen !== -1)
+        return skipFromBrace(bodyOpen);
+      return semicolonIndex !== -1 ? semicolonIndex + 1 : j;
+    }
+    const decl = {
+      name,
+      fullName,
+      kind,
+      namespace: ns,
+      file: file.relativePath,
+      partial: modifiers.has("partial"),
+      abstract: modifiers.has("abstract"),
+      openGeneric,
+      baseType,
+      positionalParameters,
+      properties: []
+    };
+    declarations.push(decl);
+    if (bodyOpen !== -1) {
+      const close = findMatching(tokens, bodyOpen, "{", "}");
+      const closeIndex = close === -1 ? tokens.length : close;
+      if (kind !== "interface") {
+        parseTypeMembers(bodyOpen + 1, closeIndex, decl, namespaceParts, [...containerTypes, name]);
+      }
+      return close === -1 ? tokens.length : close + 1;
+    }
+    return semicolonIndex !== -1 ? semicolonIndex + 1 : j;
+  };
+  const parseTypeMembers = (memberStart, memberEnd, decl, namespaceParts, containerTypes) => {
+    let i = memberStart;
+    let pendingAttrs = [];
+    let pendingModifiers = /* @__PURE__ */ new Set();
+    let nextOrder = decl.positionalParameters.length;
+    while (i < memberEnd) {
+      const token = tokens[i];
+      if (!token)
+        break;
+      const text = token.text;
+      if (text === ";") {
+        i += 1;
+        pendingAttrs = [];
+        pendingModifiers = /* @__PURE__ */ new Set();
+        continue;
+      }
+      if (text === "[") {
+        const close = findMatching(tokens, i, "[", "]", memberEnd);
+        if (close === -1 || close >= memberEnd) {
+          i += 1;
+          continue;
+        }
+        const closing = tokens[close];
+        if (closing)
+          pendingAttrs.push(commentFree.slice(token.end, closing.index));
+        i = close + 1;
+        continue;
+      }
+      if (MODIFIER_WORDS.has(text)) {
+        pendingModifiers.add(text);
+        i += 1;
+        continue;
+      }
+      if (text === "record" || TYPE_KEYWORDS.has(text)) {
+        i = parseTypeDeclaration(i, pendingModifiers, namespaceParts, containerTypes);
+        pendingAttrs = [];
+        pendingModifiers = /* @__PURE__ */ new Set();
+        continue;
+      }
+      if (text === "event" || text === "delegate") {
+        i = skipMemberDeclaration(tokens, i, memberEnd);
+        pendingAttrs = [];
+        pendingModifiers = /* @__PURE__ */ new Set();
+        continue;
+      }
+      const result = parseMember(i, memberEnd, pendingAttrs, pendingModifiers, nextOrder);
+      if (result.property) {
+        decl.properties.push(result.property);
+        nextOrder += 1;
+      }
+      i = result.next > i ? result.next : i + 1;
+      pendingAttrs = [];
+      pendingModifiers = /* @__PURE__ */ new Set();
+    }
+  };
+  const parseMember = (start, end, attributes, modifiers, order) => {
+    let angleDepth = 0;
+    let bracketDepth = 0;
+    for (let j = start; j < end; j += 1) {
+      const token = tokens[j];
+      if (!token)
+        break;
+      const text = token.text;
+      if (text === "<") {
+        angleDepth += 1;
+        continue;
+      }
+      if (text === ">") {
+        if (angleDepth > 0)
+          angleDepth -= 1;
+        continue;
+      }
+      if (text === "[") {
+        bracketDepth += 1;
+        continue;
+      }
+      if (text === "]") {
+        if (bracketDepth > 0)
+          bracketDepth -= 1;
+        continue;
+      }
+      if (angleDepth > 0 || bracketDepth > 0)
+        continue;
+      if (text === "(") {
+        const close = findMatching(tokens, j, "(", ")", end);
+        let k = close === -1 || close >= end ? end : close + 1;
+        while (k < end) {
+          const next = tokens[k]?.text;
+          if (next === "{") {
+            const closeBrace = findMatching(tokens, k, "{", "}", end);
+            return {
+              next: closeBrace === -1 || closeBrace >= end ? end : closeBrace + 1,
+              property: null
+            };
+          }
+          if (next === "=>") {
+            return { next: skipToSemicolonToken(tokens, k + 1, end), property: null };
+          }
+          if (next === ";")
+            return { next: k + 1, property: null };
+          k += 1;
+        }
+        return { next: end, property: null };
+      }
+      if (text === "{") {
+        const close = findMatching(tokens, j, "{", "}", end);
+        const closeIndex = close === -1 || close >= end ? end : close;
+        const header = parseHeader(tokens, commentFree, start, j);
+        const accessors = readAccessorFlags(tokens, j + 1, closeIndex);
+        let property = null;
+        if (header) {
+          property = makeProperty({
+            declaredName: header.declaredName,
+            typeText: header.typeText,
+            modifiers,
+            hasGetter: accessors.hasGetter,
+            hasSetter: accessors.hasSetter,
+            isIndexer: header.isIndexer,
+            attributes,
+            order
+          });
+        }
+        let k = closeIndex + 1;
+        if (k < end) {
+          if (tokens[k]?.text === "=") {
+            k = skipToSemicolonToken(tokens, k + 1, end);
+          } else if (tokens[k]?.text === ";") {
+            k += 1;
+          }
+        }
+        return { next: k, property };
+      }
+      if (text === "=>") {
+        const header = parseHeader(tokens, commentFree, start, j);
+        const property = header ? makeProperty({
+          declaredName: header.declaredName,
+          typeText: header.typeText,
+          modifiers,
+          hasGetter: true,
+          hasSetter: false,
+          isIndexer: header.isIndexer,
+          attributes,
+          order
+        }) : null;
+        return { next: skipToSemicolonToken(tokens, j + 1, end), property };
+      }
+      if (text === "=") {
+        return { next: skipToSemicolonToken(tokens, j + 1, end), property: null };
+      }
+      if (text === ";") {
+        return { next: j + 1, property: null };
+      }
+    }
+    return { next: end, property: null };
+  };
+  const parseNamespaceLevel = (start, end, namespaceParts, containerTypes) => {
+    let i = start;
+    let pendingModifiers = /* @__PURE__ */ new Set();
+    while (i < end) {
+      const token = tokens[i];
+      if (!token)
+        break;
+      const text = token.text;
+      if (text === ";") {
+        i += 1;
+        pendingModifiers = /* @__PURE__ */ new Set();
+        continue;
+      }
+      if (text === "[") {
+        const close = findMatching(tokens, i, "[", "]", end);
+        if (close === -1 || close >= end) {
+          i += 1;
+          continue;
+        }
+        i = close + 1;
+        continue;
+      }
+      if (text === "namespace") {
+        const parts = [];
+        let j = i + 1;
+        while (j < end) {
+          const current = tokens[j];
+          if (!current || current.text === ";" || current.text === "{")
+            break;
+          if (current.kind === "id")
+            parts.push(cleanIdentifier(current.text));
+          j += 1;
+        }
+        const nextNamespace = [...namespaceParts, ...parts];
+        const delimiter = tokens[j];
+        if (delimiter?.text === ";") {
+          parseNamespaceLevel(j + 1, end, nextNamespace, []);
+          return;
+        }
+        if (delimiter?.text === "{") {
+          const close = findMatching(tokens, j, "{", "}", end);
+          const closeIndex = close === -1 || close >= end ? end : close;
+          parseNamespaceLevel(j + 1, closeIndex, nextNamespace, []);
+          i = closeIndex + 1;
+          pendingModifiers = /* @__PURE__ */ new Set();
+          continue;
+        }
+        i = j + 1;
+        pendingModifiers = /* @__PURE__ */ new Set();
+        continue;
+      }
+      if (text === "using") {
+        let j = i;
+        while (j < end && tokens[j]?.text !== ";")
+          j += 1;
+        i = j + 1;
+        pendingModifiers = /* @__PURE__ */ new Set();
+        continue;
+      }
+      if (MODIFIER_WORDS.has(text)) {
+        pendingModifiers.add(text);
+        i += 1;
+        continue;
+      }
+      if (text === "record" || TYPE_KEYWORDS.has(text)) {
+        i = parseTypeDeclaration(i, pendingModifiers, namespaceParts, containerTypes);
+        pendingModifiers = /* @__PURE__ */ new Set();
+        continue;
+      }
+      if (text === "{") {
+        const close = findMatching(tokens, i, "{", "}", end);
+        i = close === -1 || close >= end ? end : close + 1;
+        pendingModifiers = /* @__PURE__ */ new Set();
+        continue;
+      }
+      pendingModifiers = /* @__PURE__ */ new Set();
+      i += 1;
+    }
+  };
+  parseNamespaceLevel(0, tokens.length, [], []);
+}
+function createCSharpCatalog(sources) {
+  const ordered = [...sources].sort((left, right) => compareStrings(left.relativePath, right.relativePath));
+  const declarations = [];
+  const enums = [];
+  for (const source of ordered) {
+    try {
+      parseFile(source, declarations, enums);
+    } catch {
+    }
+  }
+  return { declarations, enums };
+}
+function sortDeclarations(declarations) {
+  return [...declarations].sort((left, right) => compareStrings(left.file, right.file));
+}
+function simpleTypeName(typeText) {
+  const normalized = typeText.trim().replace(/^global::/, "");
+  const parts = normalized.split(/::|\./);
+  return (parts[parts.length - 1] ?? "").trim();
+}
+function parseOuterGeneric(typeText) {
+  const lt = typeText.indexOf("<");
+  if (lt === -1 || !typeText.endsWith(">"))
+    return null;
+  let depth = 0;
+  for (let i = lt; i < typeText.length; i += 1) {
+    const ch = typeText[i] ?? "";
+    if (ch === "<")
+      depth += 1;
+    else if (ch === ">") {
+      depth -= 1;
+      if (depth === 0 && i !== typeText.length - 1)
+        return null;
+    }
+  }
+  if (depth !== 0)
+    return null;
+  return {
+    base: typeText.slice(0, lt).trim(),
+    args: typeText.slice(lt + 1, -1)
+  };
+}
+function isArrayType(typeText) {
+  return /\[[\s,]*\](?:\s*\[[\s,]*\])*\s*$/.test(typeText.trim());
+}
+function isEnumType(catalog, typeText) {
+  const clean = typeText.trim().replace(/^global::/, "").replace(/::/g, ".");
+  if (clean.includes("<") || clean.includes("["))
+    return false;
+  if (clean.includes(".")) {
+    return catalog.enums.some((item) => item.fullName === clean || item.fullName.endsWith(`.${clean}`));
+  }
+  return catalog.enums.some((item) => item.name === clean);
+}
+function resolveDeclarations(catalog, typeText, context, allowAbstract = false) {
+  let type = typeText.trim().replace(/^global::/, "");
+  if (type.endsWith("?"))
+    type = type.slice(0, -1).trim();
+  if (type === "" || /[<>[\]()]/.test(type))
+    return null;
+  type = type.replace(/::/g, ".");
+  const declarations = catalog.declarations;
+  let pool;
+  let exactMatched = false;
+  if (type.includes(".")) {
+    const exact = declarations.filter((item) => item.fullName === type);
+    if (exact.length > 0) {
+      pool = exact;
+      exactMatched = true;
+    } else {
+      const suffix = `.${type}`;
+      pool = declarations.filter((item) => item.fullName.endsWith(suffix));
+      if (pool.length === 0)
+        return null;
+    }
+  } else {
+    pool = declarations.filter((item) => item.name === type);
+    if (pool.length === 0)
+      return null;
+  }
+  if (!exactMatched) {
+    const sameNamespace = pool.filter((item) => item.namespace === context.namespace);
+    if (sameNamespace.length > 0)
+      pool = sameNamespace;
+    if (new Set(pool.map((item) => item.fullName)).size > 1) {
+      const sameFile = pool.filter((item) => item.file === context.file);
+      if (sameFile.length > 0)
+        pool = sameFile;
+    }
+  }
+  if (new Set(pool.map((item) => item.fullName)).size !== 1)
+    return null;
+  const first = pool[0];
+  if (!first)
+    return null;
+  if (pool.length > 1 && pool.some((item) => !item.partial))
+    return null;
+  if (pool.some((item) => item.kind === "interface" || item.openGeneric || !allowAbstract && item.abstract)) {
+    return null;
+  }
+  return sortDeclarations(pool);
+}
+function collectProperties(catalog, selected) {
+  const result = [];
+  const seenKeys = /* @__PURE__ */ new Set();
+  const processedTypes = /* @__PURE__ */ new Set();
+  const visit = (declarations, path7) => {
+    const sorted = sortDeclarations(declarations);
+    const fullName = sorted[0]?.fullName ?? "";
+    if (fullName === "" || path7.has(fullName) || processedTypes.has(fullName))
+      return;
+    const nextPath = new Set(path7);
+    nextPath.add(fullName);
+    processedTypes.add(fullName);
+    for (const decl of sorted) {
+      if (decl.baseType === null)
+        continue;
+      const baseDecls = resolveDeclarations(catalog, decl.baseType, { namespace: decl.namespace, file: decl.file }, true);
+      if (baseDecls)
+        visit(baseDecls, nextPath);
+    }
+    for (const decl of sorted) {
+      if (decl.kind === "interface")
+        continue;
+      for (const property of [...decl.positionalParameters, ...decl.properties]) {
+        if (!property.isSerializable)
+          continue;
+        if (seenKeys.has(property.jsonName))
+          continue;
+        seenKeys.add(property.jsonName);
+        result.push({
+          property: { ...property, order: result.length },
+          namespace: decl.namespace,
+          file: decl.file
+        });
+      }
+    }
+  };
+  visit(selected, /* @__PURE__ */ new Set());
+  return result;
+}
+function buildPropertyValue(catalog, property, level, path7, context) {
+  const type = property.typeText.trim();
+  if (type === "")
+    return null;
+  if (type.endsWith("?"))
+    return null;
+  if (isArrayType(type))
+    return [];
+  const generic = parseOuterGeneric(type);
+  if (generic) {
+    const base = simpleTypeName(generic.base);
+    if (base === "Nullable")
+      return null;
+    if (COLLECTION_NAMES.has(base))
+      return [];
+    if (DICTIONARY_NAMES.has(base))
+      return {};
+    return null;
+  }
+  const simple = simpleTypeName(type);
+  const lower = simple.toLowerCase();
+  if (TEXT_TYPES.has(lower))
+    return "";
+  if (NUMBER_TYPES.has(lower))
+    return 0;
+  if (lower === "bool" || lower === "boolean")
+    return false;
+  if (lower === "object" || lower === "dynamic")
+    return null;
+  if (isEnumType(catalog, type))
+    return 0;
+  const resolved = resolveDeclarations(catalog, type, context);
+  if (!resolved)
+    return null;
+  const fullName = resolved[0]?.fullName ?? "";
+  if (fullName === "" || path7.has(fullName))
+    return null;
+  if (level + 1 > CSharpBodyLimits.maxDepth)
+    return null;
+  return buildObject(catalog, resolved, level + 1, /* @__PURE__ */ new Set([...path7, fullName]));
+}
+function buildObject(catalog, selected, level, path7) {
+  const object = {};
+  for (const item of collectProperties(catalog, selected)) {
+    object[item.property.jsonName] = buildPropertyValue(catalog, item.property, level, path7, { namespace: item.namespace, file: item.file });
+  }
+  return object;
+}
+function fallbackBody() {
+  return { mode: "json", raw: CSharpBodyLimits.fallbackRaw };
+}
+function buildCSharpBody(catalog, options) {
+  try {
+    const original = options.typeText.trim().replace(/^global::/, "");
+    let rootType = original;
+    if (rootType.endsWith("?"))
+      rootType = rootType.slice(0, -1).trim();
+    if (rootType === "")
+      return fallbackBody();
+    let value;
+    if (isArrayType(rootType)) {
+      value = [];
+    } else {
+      const generic = parseOuterGeneric(rootType);
+      if (generic) {
+        const base = simpleTypeName(generic.base);
+        if (COLLECTION_NAMES.has(base))
+          value = [];
+        else if (DICTIONARY_NAMES.has(base))
+          value = {};
+        else
+          return fallbackBody();
+      } else {
+        const selected = resolveDeclarations(catalog, rootType, {
+          namespace: options.controllerNamespace,
+          file: options.controllerFile
+        });
+        if (!selected)
+          return fallbackBody();
+        const fullName = selected[0]?.fullName ?? "";
+        value = buildObject(catalog, selected, 1, new Set(fullName === "" ? [] : [fullName]));
+      }
+    }
+    const raw = JSON.stringify(value, null, CSharpBodyLimits.indent);
+    if (typeof raw !== "string" || raw.length > CSharpBodyLimits.maxChars)
+      return fallbackBody();
+    return { mode: "json", raw };
+  } catch {
+    return fallbackBody();
+  }
+}
+
+// ../api/dist/endpoints.js
 var SKIPPED_DIRECTORIES = /* @__PURE__ */ new Set([
   "node_modules",
   ".git",
@@ -25364,10 +26900,9 @@ function joinRoute(base, action) {
 function expandRoute(route2, controller, action) {
   return route2.replace(/\[controller\]/gi, controller).replace(/\[action\]/gi, action);
 }
-function signatureAfter(source, index) {
-  const tail = source.slice(index, index + 600);
-  const end = tail.search(/[;{]/);
-  return end === -1 ? tail : tail.slice(0, end);
+function signatureAfter(source, code, index) {
+  const end = code.slice(index).search(/[;{]/);
+  return end === -1 ? source.slice(index) : source.slice(index, index + end);
 }
 function attributeRegionBefore(source, index) {
   const region = source.slice(Math.max(0, index - 1500), index);
@@ -25407,9 +26942,10 @@ function attributeBlockBefore(source, index) {
   }
   return source.slice(start, index);
 }
-function parseCSharp(source, file) {
+function parseCSharp(source, file, catalog) {
   const endpoints = [];
-  const text = stripComments(source);
+  const text = stripCSharpComments(source);
+  const code = maskCSharpCode(source);
   const classes = [];
   const classRegex = /class\s+(\w+)/g;
   for (let classMatch = classRegex.exec(text); classMatch !== null; classMatch = classRegex.exec(text)) {
@@ -25437,14 +26973,26 @@ function parseCSharp(source, file) {
     const attributeRoute = /["']([^"']*)["']/.exec(action[2] ?? "")?.[1] ?? "";
     const block = `${attributeBlockBefore(text, action.index)}${action[0]}`;
     const blockRoute = /\[Route\s*\(\s*"([^"]*)"\s*\)/.exec(block)?.[1] ?? "";
-    const tail = signatureAfter(text, action.index + action[0].length);
+    const tail = signatureAfter(text, code, action.index + action[0].length);
     const methodName = /\b(?:public|internal|protected|private)\s+(?:static\s+)?(?:async\s+)?[\w<>[\],?.]+\s+(\w+)\s*\(/.exec(tail)?.[1] ?? "";
     const owner = classAt(action.index);
     const controller = (owner?.name ?? "").replace(/Controller$/, "");
     const route2 = expandRoute(attributeRoute || blockRoute, controller, methodName);
     const base = expandRoute(owner?.route ?? "", controller, methodName);
     const authorize = owner?.authorize === true || /\[Authorize\b/.test(block);
-    const hasBody = /\[FromBody\]/.test(tail);
+    const fromBodyType = findFromBodyParameterType(tail);
+    let raw = "{}";
+    if (fromBodyType !== null && catalog !== null && fromBodyType !== "") {
+      try {
+        raw = buildCSharpBody(catalog, {
+          typeText: fromBodyType,
+          controllerNamespace: namespaceAt(source, action.index),
+          controllerFile: file
+        }).raw;
+      } catch {
+        raw = "{}";
+      }
+    }
     endpoints.push({
       file,
       line: lineAt(text, action.index),
@@ -25453,7 +27001,7 @@ function parseCSharp(source, file) {
       name: [controller, methodName].filter((part) => part !== "").join(".") || `HTTP ${verb}`,
       framework: "ASP.NET Core",
       ...authorize ? { headers: [{ id: createId(), key: "Authorization", value: "Bearer ", enabled: true }] } : {},
-      ...hasBody ? { body: { mode: "json", raw: "{}" } } : {}
+      ...fromBodyType !== null ? { body: { mode: "json", raw } } : {}
     });
   }
   const mapRegex = /\.\s*Map(Get|Post|Put|Patch|Delete|Head|Options)\s*\(\s*"([^"]*)"/g;
@@ -25554,6 +27102,8 @@ function isTestFile(fileName) {
 async function scanEndpoints(rootPath) {
   const root = import_node_path3.default.resolve(rootPath);
   const endpoints = [];
+  const csSources = [];
+  const batches = [];
   let filesRead = 0;
   async function walk2(directory, depth) {
     if (depth > MAX_DEPTH || filesRead >= MAX_FILES)
@@ -25588,8 +27138,9 @@ async function scanEndpoints(rootPath) {
       filesRead += 1;
       const relative = toPosix(import_node_path3.default.relative(root, fullPath));
       if (requestFile) {
+        const parsed = [];
         for (const request of parseHttpFile(content)) {
-          endpoints.push({
+          parsed.push({
             file: relative,
             line: 0,
             method: request.method,
@@ -25600,14 +27151,27 @@ async function scanEndpoints(rootPath) {
             body: request.body
           });
         }
+        batches.push({ kind: "endpoints", endpoints: parsed });
       } else if (extension === ".cs") {
-        endpoints.push(...parseCSharp(content, relative));
+        csSources.push({ relativePath: relative, content });
+        batches.push({ kind: "cs", relativePath: relative, content });
       } else {
-        endpoints.push(...parseJavaScript(content, relative));
+        batches.push({ kind: "endpoints", endpoints: parseJavaScript(content, relative) });
       }
     }
   }
   await walk2(root, 0);
+  const catalog = createCSharpCatalog(csSources);
+  for (const batch of batches) {
+    if (batch.kind === "endpoints") {
+      endpoints.push(...batch.endpoints);
+      continue;
+    }
+    try {
+      endpoints.push(...parseCSharp(batch.content, batch.relativePath, catalog));
+    } catch {
+    }
+  }
   return endpoints.slice(0, MAX_ENDPOINTS).sort((left, right) => left.file.localeCompare(right.file, "es") || left.line - right.line || left.path.localeCompare(right.path, "es"));
 }
 async function guessBaseUrl(rootPath) {

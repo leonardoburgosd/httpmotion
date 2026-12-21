@@ -1,0 +1,124 @@
+openapi: 3.1.0
+info:
+  title: HttpMotion API - Endpoints de proyecto
+  version: 0.2.0
+  description: >
+    Contrato HTTP tocado por la spec 011-csharp-dto-body. No se añaden rutas ni parámetros:
+    el endpoint existente devuelve los endpoints detectados en el proyecto y, para acciones
+    C# con parámetro [FromBody], incluye body.mode "json" y body.raw con el JSON generado
+    del DTO (o "{}" como respaldo).
+paths:
+  /api/projects/{projectId}/endpoints:
+    get:
+      summary: Escanea el proyecto y devuelve sus endpoints detectados
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          description: Identificador del proyecto guardado en store.json.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: >
+            Lista de endpoints detectados, ordenada por archivo, línea, ruta y nombre.
+            Para acciones C# con [FromBody], body.mode es "json" y body.raw contiene el JSON
+            del DTO (indentado con 2 espacios, sin salto de línea final) o "{}" como respaldo.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SourceEndpoint"
+        "400":
+          description: Proyecto no encontrado.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Proyecto no encontrado.
+        "500":
+          description: Error inesperado al leer el proyecto o sus fuentes.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+components:
+  schemas:
+    RequestBody:
+      type: object
+      required:
+        - mode
+        - raw
+      properties:
+        mode:
+          type: string
+          enum:
+            - none
+            - json
+            - text
+            - form
+        raw:
+          type: string
+          description: >
+            Texto del cuerpo. Para endpoints C# con [FromBody], modo "json" y este campo es
+            el JSON del DTO o "{}" si no se puede resolver o supera 20.000 caracteres.
+    KeyValue:
+      type: object
+      required:
+        - id
+        - key
+        - value
+        - enabled
+      properties:
+        id:
+          type: string
+        key:
+          type: string
+        value:
+          type: string
+        enabled:
+          type: boolean
+    SourceEndpoint:
+      type: object
+      required:
+        - file
+        - line
+        - method
+        - path
+        - name
+        - framework
+      properties:
+        file:
+          type: string
+          description: Ruta relativa POSIX al rootPath del proyecto.
+        line:
+          type: integer
+          minimum: 0
+          description: Línea 1-based donde se encontró la ruta (0 si se desconoce).
+        method:
+          type: string
+          enum: [GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS]
+        path:
+          type: string
+          description: Ruta tal como está escrita en el código (p. ej. /api/v1/Administrator).
+        name:
+          type: string
+          description: Nombre legible del endpoint (p. ej. Administrator.CreateAdministrator).
+        framework:
+          type: string
+        headers:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyValue"
+        body:
+          $ref: "#/components/schemas/RequestBody"
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          description: Mensaje visible en español.

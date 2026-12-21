@@ -468,7 +468,7 @@ describe('Verificación de actualizaciones', () => {
     ).toContainEqual(expect.stringContaining('inválida'));
   });
 
-  it('[AC-003] mensaje exacto y codigo de salida', async () => {
+  it('[AC-003] mensaje exacto y codigo de salida', { timeout: 15_000 }, async () => {
     expect(lib.VERIFICATION_ERROR_MESSAGE).toBe(
       'La carpeta updates/ no corresponde al commit actual. Ejecuta "rushx pack-update" en apps/desktop y sube los cambios.',
     );

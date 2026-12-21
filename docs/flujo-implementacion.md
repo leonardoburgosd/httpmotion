@@ -5,8 +5,8 @@ el estado de las specs, su orden recomendado y las tareas que se ejecutan despu�
 implementar cualquiera de ellas: pruebas, precompilado de actualización, versión e instaladores
 por sistema operativo.
 
-> **Estado**: las specs `003`, `004`, `005`, `006`, `007`, `008`, `009` y `010` están
-> implementadas; `001` y `002` siguen en **Draft**. La tooling de actualizaciones (`updates/`, `rushx pack-update`) y
+> **Estado**: las specs `003`, `004`, `005`, `006`, `007`, `008`, `009`, `010` y
+> `011-csharp-dto-body` están implementadas; `001` y `002` siguen en **Draft**. La tooling de actualizaciones (`updates/`, `rushx pack-update`) y
 > de instaladores (`installers/`, `rushx installers`, workflow `Installers`) ya está en el
 > repositorio. La guía operativa diaria sigue en `AGENTS.md` y los principios en
 > `.specify/memory/constitution.md`.
@@ -25,6 +25,7 @@ por sistema operativo.
 | `008-installers-linux-windows` | Instaladores Windows y Linux con versión en `installers/<versión>/` | P2 | desktop, CI, icono | 004 (icono), 006 (versión compartida) |
 | `009-method-select-design` | Selector de método HTTP con color por método | P2 | web | 007 (paleta) |
 | `010-desktop-ci-fix` | CI de escritorio y verificación de actualizaciones por ancestro y compilación actual | P1 | desktop scripts, CI, docs | 006, 008 |
+| `011-csharp-dto-body` | Body JSON derivado del DTO en endpoints C# con `[FromBody]` | P1 | api (escáner), web (pruebas) | — |
 
 ### Orden recomendado
 
@@ -157,6 +158,7 @@ Después de generar y antes de cerrar la spec:
 | 008 | sí | sí (es su objetivo) | README (instalación Linux), CI |
 | 009 | sí (web) | sí | — |
 | 010 | sí (solo `build-info.json` al regenerar) | no | CI, docs, spec 006 |
+| 011 | sí (api dentro del bundle) | sí | README |
 
 ## 4. Resumen de tareas automáticas
 

@@ -144,7 +144,7 @@ carga esa URL; el servidor se cierra al salir. El API se compila con esbuild en 
   código (hasta 400 archivos, sin `node_modules`, `.git`, `dist`…) y extrae los endpoints:
   - **C# / ASP.NET Core**: `[HttpGet]`, `[HttpPost]`… con `[Route]` de clase y de método
     (incluido `[controller]`), `[Authorize]` (añade `Authorization: Bearer`) y `[FromBody]`
-    (body JSON); también minimal APIs (`MapGet`, `MapPost`…).
+    (body JSON derivado del DTO del parámetro); también minimal APIs (`MapGet`, `MapPost`…).
   - **TypeScript / JavaScript**: `app.get`, `router.post`, `fastify.put`, `hono.patch`… y
     decoradores de NestJS (`@Controller` + `@Get`, `@Post`…).
   - También se siguen leyendo los archivos `.http`, `.rest` y `.https`.

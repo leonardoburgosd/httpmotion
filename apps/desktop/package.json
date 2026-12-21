@@ -5,6 +5,7 @@
   "private": true,
   "description": "HttpMotion de escritorio: host Electron e instaladores para Windows y Linux",
   "author": "HttpMotion",
+  "homepage": "https://github.com/leonardoburgosd/httpmotion",
   "main": "main.cjs",
   "scripts": {
     "build": "node scripts/prepare.mjs",

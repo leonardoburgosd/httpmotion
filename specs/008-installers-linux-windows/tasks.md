@@ -139,9 +139,9 @@ comprobar la release y el artefacto.
 - [x] T045 [US4] Documentar en `README.md`, `AGENTS.md`, `docs/flujo-implementacion.md` y
   `specs/008-installers-linux-windows/spec.md` que los instaladores se publican siempre en
   GitHub Releases mediante `github.token`
-- [ ] T046 [US4] Hacer push a `main`, esperar el workflow `Installers` y verificar con
+- [x] T046 [US4] Hacer push a `main`, esperar el workflow `Installers` y verificar con
   `gh release view v0.7.0` que la release contiene los tres instaladores, `SHA256SUMS.txt` e
-  `installers.json` con los hashes correctos
+  `installers.json` con los hashes correctos (release verificada el 2026-12-25)
 
 ---
 

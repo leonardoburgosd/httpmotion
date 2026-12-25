@@ -1,10 +1,14 @@
 name: Installers
 
 on:
-  workflow_dispatch:
   push:
+    branches: [main]
     tags:
       - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   check-tag:
@@ -62,11 +66,6 @@ jobs:
         working-directory: apps/desktop
         run: node scripts/installers.mjs
 
-      - name: Read version
-        id: version
-        shell: bash
-        run: echo "version=$(node -p "require('./apps/desktop/package.json').version")" >> "$GITHUB_OUTPUT"
-
       - name: Upload platform installers
         uses: actions/upload-artifact@v4
         with:
@@ -77,6 +76,8 @@ jobs:
   collect:
     needs: [check-tag, build]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -112,6 +113,8 @@ jobs:
           cp -R "downloaded/windows/${VERSION}/." "$TARGET/"
           cp -R "downloaded/linux/${VERSION}/." "$TARGET/"
           node apps/desktop/scripts/merge-installers.mjs --version "$VERSION" --dir "$TARGET"
+          test -f "$TARGET/installers.json"
+          (cd "$TARGET" && sha256sum --check SHA256SUMS.txt)
 
       - name: Upload combined installers
         uses: actions/upload-artifact@v4
@@ -119,3 +122,28 @@ jobs:
           name: HttpMotion-installers-${{ steps.version.outputs.version }}
           path: installers/${{ steps.version.outputs.version }}
           if-no-files-found: error
+
+      - name: Publish installers to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          TARGET: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          TAG="v${VERSION}"
+          DIR="installers/${VERSION}"
+          NOTES="$(node -p "require('./updates/latest.json').notes ?? ''" 2>/dev/null || true)"
+          if [ -z "$NOTES" ]; then
+            NOTES="Instaladores de HttpMotion ${VERSION} para Windows x64 y Linux x64."
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$DIR"/* --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "$DIR"/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$TARGET" \
+              --title "HttpMotion ${VERSION}" \
+              --notes "$NOTES" \
+              --latest
+          fi

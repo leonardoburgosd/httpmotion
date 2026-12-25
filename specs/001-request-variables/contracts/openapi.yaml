@@ -1,0 +1,171 @@
+openapi: 3.1.0
+info:
+  title: HttpMotion API - Variables de request
+  version: 0.7.0
+  description: >
+    Contrato HTTP de la spec 001-request-variables: lectura del estado con variables,
+    guardado validado de la lista y resolución de referencias al enviar una request.
+paths:
+  /api/state:
+    get:
+      summary: Devuelve el estado guardado, incluida la lista global de variables
+      responses:
+        "200":
+          description: Estado de la aplicación.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppState"
+        "500":
+          description: Error interno.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/variables:
+    put:
+      summary: Valida, normaliza y guarda la lista global de variables
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [variables]
+              properties:
+                variables:
+                  type: array
+                  maxItems: 100
+                  items:
+                    $ref: "#/components/schemas/VariableInput"
+      responses:
+        "200":
+          description: Lista normalizada y persistida.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [variables]
+                properties:
+                  variables:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/KeyValue"
+        "400":
+          description: >
+            Cuerpo inválido, límites excedidos, clave vacía o clave duplicada entre variables
+            habilitadas. El mensaje en español nombra la variable duplicada.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/proxy:
+    post:
+      summary: Compone y envía una request resolviendo variables en el API
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendRequestPayload"
+      responses:
+        "200":
+          description: >
+            Respuesta del destino, o error de red/destino con ok false. Las variables se
+            resolvieron en URL, params, headers, body y auth.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required: [ok, result]
+                    properties:
+                      ok:
+                        const: true
+                      result:
+                        type: object
+                  - $ref: "#/components/schemas/ProxyError"
+        "400":
+          description: >
+            Variable faltante o deshabilitada, o URL resuelta inválida; no se contacta al
+            destino.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProxyError"
+components:
+  schemas:
+    KeyValue:
+      type: object
+      required: [id, key, value, enabled]
+      properties:
+        id:
+          type: string
+        key:
+          type: string
+          maxLength: 120
+        value:
+          type: string
+          maxLength: 4000
+        enabled:
+          type: boolean
+    VariableInput:
+      type: object
+      required: [key, value, enabled]
+      properties:
+        id:
+          type: string
+        key:
+          type: string
+        value:
+          type: string
+        enabled:
+          type: boolean
+    AppState:
+      type: object
+      required: [collections, history, projects, variables]
+      properties:
+        collections:
+          type: array
+        history:
+          type: array
+        projects:
+          type: array
+        variables:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyValue"
+    SendRequestPayload:
+      type: object
+      required: [method, url, params, headers, body, auth]
+      properties:
+        method:
+          type: string
+        url:
+          type: string
+        params:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyValue"
+        headers:
+          type: array
+          items:
+            $ref: "#/components/schemas/KeyValue"
+        body:
+          type: object
+        auth:
+          type: object
+    ProxyError:
+      type: object
+      required: [ok, error]
+      properties:
+        ok:
+          const: false
+        error:
+          type: string
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string

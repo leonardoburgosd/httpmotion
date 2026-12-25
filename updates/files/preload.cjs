@@ -10,6 +10,12 @@ const CHANNELS = {
   updateCheck: 'update:check',
   updateInstall: 'update:install',
   updateStateChanged: 'update:state-changed',
+  openExternal: 'shell:open-external',
+  reportGetContext: 'report:get-context',
+  reportOpenExternal: 'report:open-external',
+  reportCopyText: 'report:copy-text',
+  reportClearFailures: 'report:clear-failures',
+  reportDiscard: 'report:discard',
 };
 
 function isWindowState(value) {
@@ -68,7 +74,29 @@ contextBridge.exposeInMainWorld('httpmotionDesktop', {
       ipcRenderer.removeListener(CHANNELS.stateChanged, listener);
     };
   },
+  openExternal: (url) => {
+    if (typeof url !== 'string') return Promise.resolve(false);
+    return ipcRenderer.invoke(CHANNELS.openExternal, url);
+  },
 });
+
+if (process.argv.includes('--httpmotion-report=1')) {
+  contextBridge.exposeInMainWorld('httpmotionReport', {
+    getContext: () => ipcRenderer.invoke(CHANNELS.reportGetContext),
+    openExternal: (url) => {
+      if (typeof url !== 'string') return Promise.resolve(false);
+      return ipcRenderer.invoke(CHANNELS.reportOpenExternal, url);
+    },
+    copyText: (text) => {
+      if (typeof text !== 'string') return Promise.resolve(false);
+      return ipcRenderer.invoke(CHANNELS.reportCopyText, text);
+    },
+    clearFailures: () => ipcRenderer.invoke(CHANNELS.reportClearFailures),
+    discard: () => {
+      ipcRenderer.send(CHANNELS.reportDiscard);
+    },
+  });
+}
 
 if (process.argv.includes('--httpmotion-updates=1')) {
   contextBridge.exposeInMainWorld('httpmotionUpdater', {

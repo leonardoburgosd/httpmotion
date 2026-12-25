@@ -7,6 +7,12 @@ interface KeyValueEditorProps {
   onChange: (items: KeyValue[]) => void;
   keyPlaceholder?: string;
   valuePlaceholder?: string;
+  labels?: {
+    enabled?: string;
+    key?: string;
+    value?: string;
+    remove?: string;
+  };
 }
 
 export function KeyValueEditor({
@@ -14,6 +20,7 @@ export function KeyValueEditor({
   onChange,
   keyPlaceholder = 'clave',
   valuePlaceholder = 'valor',
+  labels,
 }: KeyValueEditorProps) {
   const rows = useMemo(() => (items.length > 0 ? items : [createKeyValuePair()]), [items]);
 
@@ -40,25 +47,28 @@ export function KeyValueEditor({
           <input
             type="checkbox"
             checked={row.enabled}
-            aria-label="Activar par"
+            aria-label={labels?.enabled ?? 'Activar par'}
             onChange={(event) => updateRow(row.id, { enabled: event.target.checked })}
           />
           <input
             type="text"
             placeholder={keyPlaceholder}
+            aria-label={labels?.key ?? keyPlaceholder}
             value={row.key}
             onChange={(event) => updateRow(row.id, { key: event.target.value })}
           />
           <input
             type="text"
             placeholder={valuePlaceholder}
+            aria-label={labels?.value ?? valuePlaceholder}
             value={row.value}
             onChange={(event) => updateRow(row.id, { value: event.target.value })}
           />
           <button
             type="button"
             className="icon-button"
-            title="Eliminar par"
+            title={labels?.remove ?? 'Eliminar par'}
+            aria-label={labels?.remove ?? 'Eliminar par'}
             onClick={() => removeRow(row.id)}
           >
             ×

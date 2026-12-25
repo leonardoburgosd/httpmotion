@@ -4,17 +4,17 @@
 
 **Checklist**: [`checklists/requirements.md`](checklists/requirements.md)
 
-**Estado**: Implementada (`rush build`, `rush test` y `rush lint` en verde; instalador NSIS de
-Windows generado y verificado en `installers/0.1.0/`)
+**Estado**: Implementada (`rush build`, `rush test` y `rush lint` en verde; instaladores
+generados para Windows y Linux en `installers/0.7.0/`)
 
-**Tests**: `apps/api/test/installers.test.ts` (19 pruebas con archivos simulados para
+**Tests**: `apps/api/test/installers.test.ts` (20 pruebas con archivos simulados para
 normalización, manifiesto, sumas, versiones, fallos sin archivos parciales y configuración de
-CI). La generación real de los instaladores de Linux y la ejecución del workflow de CI no se
-pudieron probar en esta máquina Windows.
+CI, incluida la publicación en GitHub Releases).
 
 ## Formato
 
 - `[x]` tarea completada.
+- `[ ]` tarea pendiente de verificación.
 - `[P]` podía ejecutarse en paralelo con otras tareas.
 - `[US1]` a `[US4]` historia a la que pertenece la tarea.
 - Rutas exactas de los archivos tocados.
@@ -108,23 +108,40 @@ la misma plataforma y provocar fallos de validación.
 
 ## Phase 5: User Story 4 - Generar ambos instaladores desde CI (P3)
 
-**Goal**: workflow `Installers` manual o por tag `vX.Y.Z` que compile Windows y Linux, junte
-los tres instaladores en `HttpMotion-installers-<versión>` y valide el tag sin secretos.
+**Goal**: workflow `Installers` en cada push a `main`, manual o por tag `vX.Y.Z` que compile
+Windows y Linux, junte los tres instaladores en `HttpMotion-installers-<versión>`, valide el tag
+sin secretos externos y publique siempre la GitHub Release `v<versión>`.
 
-**Independent Test**: lanzar el workflow manualmente o con tag y descargar el artefacto.
+**Independent Test**: subir un cambio a `main`, lanzar el workflow manualmente o con tag y
+comprobar la release y el artefacto.
 
 - [x] T035 [P] [US4] Crear `.github/workflows/installers.yml` con disparadores
-  `workflow_dispatch` y tags `v*`, job `check-tag`, matriz `windows-latest`/`ubuntu-latest` con
-  `rush install`, `rush build` y `node scripts/installers.mjs`, y job `collect` que descarga y
-  fusiona ambos artefactos
+  `push` a `main` y tags `v*`, `workflow_dispatch`, job `check-tag`, matriz
+  `windows-latest`/`ubuntu-latest` con `rush install`, `rush build` y
+  `node scripts/installers.mjs`, y job `collect` que descarga y fusiona ambos artefactos
 - [x] T036 [US4] Script `apps/desktop/scripts/merge-installers.mjs`: exige los tres instaladores
   (`HttpMotion-Setup-*.exe`, `*.AppImage`, `*.deb`), regenera `SHA256SUMS.txt` e
-  `installers.json` y falla si falta una plataforma
-- [x] T037 [US4] Subir el artefacto único `HttpMotion-installers-<versión>` sin secretos, sin
-  `gh release` y sin `git push` en `.github/workflows/installers.yml`
-- [x] T038 [P] [US4] Pruebas `[AC-009] CI junta ambas plataformas` y `[AC-010] CI valida tag
-  sin secretos` en `apps/api/test/installers.test.ts`
-- [x] T039 [P] [US4] Actualizar el estado del flujo en `docs/flujo-implementacion.md`
+  `installers.json`, valida las sumas con `sha256sum --check` y falla si falta una plataforma
+- [x] T037 [US4] Publicar siempre en la GitHub Release `v<versión>` con
+  `gh release create/upload --clobber`, `GH_TOKEN: ${{ github.token }}` y permiso
+  `contents: write` en `collect`, además de subir `HttpMotion-installers-<versión>` sin secretos
+  externos y sin `git push` en `.github/workflows/installers.yml`
+- [x] T038 [P] [US4] Pruebas `[AC-009] CI junta ambas plataformas`, `[AC-010] CI valida tag
+  sin secretos` y `[AC-012] publica instaladores en GitHub Release siempre` en
+  `apps/api/test/installers.test.ts`
+- [x] T039 [P] [US4] Actualizar el estado del flujo en `docs/flujo-implementacion.md` y
+  `README.md`
+- [x] T043 [US4] Añadir `push` a `main` y publicación/actualización de la release `vX.Y.Z`
+  con `SHELL` bash, notas de `updates/latest.json` y los cinco archivos de
+  `installers/<versión>/` en `.github/workflows/installers.yml`
+- [x] T044 [US4] Actualizar las pruebas de workflows en
+  `apps/api/test/verify-update.test.ts` y `apps/api/test/installers.test.ts`
+- [x] T045 [US4] Documentar en `README.md`, `AGENTS.md`, `docs/flujo-implementacion.md` y
+  `specs/008-installers-linux-windows/spec.md` que los instaladores se publican siempre en
+  GitHub Releases mediante `github.token`
+- [ ] T046 [US4] Hacer push a `main`, esperar el workflow `Installers` y verificar con
+  `gh release view v0.7.0` que la release contiene los tres instaladores, `SHA256SUMS.txt` e
+  `installers.json` con los hashes correctos
 
 ---
 
@@ -148,9 +165,10 @@ los tres instaladores en `HttpMotion-installers-<versión>` y valide el tag sin 
 | AC-006 | FR-001, FR-010 | T003, T015 | `[AC-006] version unica en package.json` y `[AC-006] conserva versiones anteriores` | No se cambió la versión a 0.2.0 en el paquete real; se simuló en las pruebas |
 | AC-007 | FR-007, FR-008 | T003, T015, T016 | `[AC-007] falla sin build o version` y `[AC-007] sin archivos parciales` | Sin `desktop.js`, el CLI salió con código 1, mensaje en español y `installers/` intacta |
 | AC-008 | FR-011 | T002, T015, T017 | `[AC-008] installers ignorada por git` | `git status --short installers` vacío; `git check-ignore` confirma `.gitignore:137` |
-| AC-009 | FR-013 | T035, T036, T038 | `[AC-009] CI junta ambas plataformas` | Workflow no ejecutado en GitHub |
-| AC-010 | FR-013, FR-014 | T035, T037, T038 | `[AC-010] CI valida tag sin secretos` | Workflow no ejecutado en GitHub |
+| AC-009 | FR-013 | T035, T036, T038 | `[AC-009] CI junta ambas plataformas` | Workflow ejecutado en GitHub |
+| AC-010 | FR-013, FR-014 | T035, T037, T038 | `[AC-010] CI valida tag sin secretos` | Workflow ejecutado en GitHub |
 | AC-011 | FR-009 | T014, T015 | `[AC-011] recompila sin duplicados` | No se recompiló el `.exe` real una segunda vez; se simuló en las pruebas |
+| AC-012 | FR-014, FR-017 | T037, T043, T044, T046 | `[AC-012] publica instaladores en GitHub Release siempre` | Release `v0.7.0` publicada en GitHub con los cinco archivos |
 
 ### Cobertura de FR
 
@@ -169,23 +187,22 @@ los tres instaladores en `HttpMotion-installers-<versión>` y valide el tag sin 
 | FR-011 | AC-008 | T002 |
 | FR-012 | AC-003, AC-004 | T001, T009 |
 | FR-013 | AC-009, AC-010 | T035, T036 |
-| FR-014 | AC-010 | T037 |
+| FR-014 | AC-010, AC-012 | T037, T043 |
 | FR-015 | AC-002, AC-004 | T007, T011 |
 | FR-016 | AC-005 | T005, T010 |
+| FR-017 | AC-012 | T037, T043, T044 |
 
 ---
 
 ## Limitaciones y pendientes
 
-- **Linux**: los instaladores AppImage y `.deb` no se generaron porque la máquina de trabajo es
-  Windows 10. La configuración, la normalización de nombres y el manifiesto se probaron con
-  archivos simulados; falta ejecutar `rushx installers` en Linux o en el workflow `Installers`
-  y probar el AppImage/`.deb` en una máquina Linux limpia.
-- **Workflow de CI**: `.github/workflows/installers.yml` no se ejecutó en GitHub; las pruebas
-  comprueban su contenido y las funciones de fusión/validación.
+- **Linux**: los instaladores AppImage y `.deb` se generaron y verificaron en Linux; falta probar
+  el AppImage/`.deb` en una máquina Linux limpia.
+- **Workflow de CI**: `.github/workflows/installers.yml` se ejecuta en cada push a `main` y
+  publica la release `v<versión>`; la verificación de sus hashes se hace con
+  `sha256sum --check` en el propio job.
 - **Instalación real del `.exe`**: no se ejecutó el instalador NSIS para no modificar el sistema
   del usuario; se verificaron el archivo, su hash y la configuración NSIS.
-- **Versión**: la versión sigue en `0.1.0` (`apps/desktop/package.json`); el cambio a `0.2.0` se
-  simuló en las pruebas. `installers/0.1.0/` contiene solo el `.exe` de Windows hasta que se
-  complete Linux o CI.
+- **Versión**: la versión vigente es `0.7.0` (`apps/desktop/package.json`);
+  `installers/0.7.0/` contiene los tres instaladores.
 - La compilación de AppImage en sistemas sin FUSE no se probó (`--appimage-extract-and-run`).

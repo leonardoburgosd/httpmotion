@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../src/lib/client', () => ({ api: mocks }));
 
 function rootTokens(css: string): Record<string, string> {
-  const block = /:root\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
+  const block = /:root\s*\{([\s\S]*?)\r?\n\}/.exec(css)?.[1] ?? '';
   const tokens: Record<string, string> = {};
   for (const match of block.matchAll(/--([\w-]+):\s*([^;]+);/g)) {
     const name = match[1];
@@ -28,8 +28,10 @@ function rootTokens(css: string): Record<string, string> {
 const tokens = rootTokens(styles);
 
 function rule(css: string, selector: string): string {
-  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return new RegExp(`(?:^|\\n\\n)${escaped}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+  const escaped = selector
+    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    .replace(/\r?\n/g, '\\r?\\n');
+  return new RegExp(`(?:^|\\r?\\n\\r?\\n)${escaped}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
 }
 
 function hexToRgb(hex: string): [number, number, number] {

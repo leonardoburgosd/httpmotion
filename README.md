@@ -122,10 +122,13 @@ cd apps/desktop && rushx installers
   fecha, tamaño y hash de cada archivo.
 
 La versión sale de `apps/desktop/package.json`; `installers/` está ignorada por Git. El comando
-solo compila la plataforma en la que se ejecuta: para tener Windows y Linux en la misma carpeta,
-usa el workflow **Installers** de GitHub Actions (manual o tag `vX.Y.Z`, que debe coincidir con
-la versión de `apps/desktop/package.json`) y descarga el artefacto
-`HttpMotion-installers-X.Y.Z`.
+solo compila la plataforma en la que se ejecuta. El workflow **Installers** de GitHub Actions se
+ejecuta en cada push a `main`, manualmente o por tag `vX.Y.Z` (que debe coincidir con la versión
+de `apps/desktop/package.json`), compila Windows y Linux, verifica las sumas y publica o actualiza
+siempre la GitHub Release `vX.Y.Z` con los tres instaladores, `SHA256SUMS.txt` e
+`installers.json` usando el token integrado de GitHub. También deja el artefacto
+`HttpMotion-installers-X.Y.Z` en Actions. Los instaladores quedan disponibles en
+<https://github.com/leonardoburgosd/httpmotion/releases>.
 
 Los instaladores no necesitan Node.js en la máquina destino. El instalador de Windows crea
 accesos directos en el escritorio y el menú Inicio y guarda los datos en
@@ -185,8 +188,8 @@ la carpeta de instalación de solo lectura del AppImage ni `/opt` en Linux. `boo
 
    Esto actualiza `updates/latest.json` y `updates/files/**` con el commit `HEAD`, la versión y
    los hashes. `updates/` **se versiona** y va en el mismo commit que el código.
-4. Generar los instaladores de la plataforma actual (la carpeta `installers/` está ignorada por
-   Git):
+4. Opcionalmente, generar los instaladores de la plataforma actual (la carpeta `installers/` está
+   ignorada por Git):
 
    ```bash
    # En Windows -> installers/<versión>/HttpMotion-Setup-<versión>.exe
@@ -196,9 +199,10 @@ la carpeta de instalación de solo lectura del AppImage ni `/opt` en Linux. `boo
    cd apps/desktop && rushx installers
    ```
 
-   Para obtener Windows y Linux juntos sin tener ambas máquinas, ejecutar el workflow
-   **Installers** de GitHub Actions (manual o tag `vX.Y.Z`, que debe coincidir con la versión de
-   `apps/desktop/package.json`) y descargar el artefacto `HttpMotion-installers-X.Y.Z`.
+   Para obtener Windows y Linux juntos sin tener ambas máquinas no hace falta ejecutar nada más:
+   el workflow **Installers** se dispara automáticamente al hacer push a `main`, compila ambas
+   plataformas y publica o actualiza la GitHub Release `vX.Y.Z` con los instaladores, sumas y
+   manifiesto. El tag `vX.Y.Z` debe coincidir con la versión de `apps/desktop/package.json`.
 5. Subir los cambios a `main`:
 
    ```bash
@@ -208,7 +212,8 @@ la carpeta de instalación de solo lectura del AppImage ni `/opt` en Linux. `boo
    ```
 
    CI ejecuta `rush build`, `rush test`, `rush lint` y `Verify updates` (comprueba que
-   `updates/files/**` coincide con la compilación actual).
+   `updates/files/**` coincide con la compilación actual). El workflow **Installers** publica la
+   release `vX.Y.Z` con los instaladores de Windows y Linux y sus hashes.
 6. En la app instalada ya abierta, la siguiente comprobación (cada 30 minutos) o el siguiente
    arranque detecta la versión nueva y muestra **Actualizar**. Si la versión no sube, el botón no
    aparece aunque cambien archivos de `updates/`.
@@ -221,6 +226,9 @@ la carpeta de instalación de solo lectura del AppImage ni `/opt` en Linux. `boo
 - **Body**: `none`, `JSON`, `Texto` o `Form` (`application/x-www-form-urlencoded`);
   el `Content-Type` se rellena solo si no lo defines.
 - **Auth**: Bearer token o Basic (usuario/contraseña).
+- **Variables**: referencias `{{nombre}}` reutilizables en URL, params, headers, body y auth desde
+  la pestaña **Variables**; se guardan en `store.json`, se resuelven en una sola pasada y, si
+  falta una variable o está deshabilitada, el envío se bloquea indicando cuáles faltan.
 - Respuesta con status, tiempo, tamaño, body formateado (JSON pretty / raw) y headers; botón de copiar.
 - Colecciones para guardar, renombrar y borrar requests.
 - **Proyectos**: vista principal donde eliges una carpeta del sistema; HttpMotion lee su
@@ -229,10 +237,21 @@ la carpeta de instalación de solo lectura del AppImage ni `/opt` en Linux. `boo
     (incluido `[controller]`), `[Authorize]` (añade `Authorization: Bearer`) y `[FromBody]`
     (body JSON derivado del DTO del parámetro); también minimal APIs (`MapGet`, `MapPost`…).
   - **TypeScript / JavaScript**: `app.get`, `router.post`, `fastify.put`, `hono.patch`… y
-    decoradores de NestJS (`@Controller` + `@Get`, `@Post`…).
+    decoradores de NestJS (`@Controller` + `@Get`, `@Post`…), con DTOs, validadores y esquemas
+    Zod/Joi/Yup/JSON Schema.
+  - **Cualquier API REST**: FastAPI, Flask y Django REST (Python); Spring y JAX-RS (Java/Kotlin);
+    Gin, Echo y Fiber (Go); Laravel (PHP); Rails (Ruby); Axum y Actix (Rust); Phoenix (Elixir) y
+    un respaldo genérico para otros frameworks. Para cada endpoint con cuerpo se genera un
+    **body JSON** de ejemplo a partir de sus DTOs, esquemas, validadores o structs (reglas
+    deterministas, profundidad máxima 4, 20.000 caracteres y respaldo `{}` si no se puede
+    resolver), ignorando comentarios, strings, tests y código generado.
   - También se siguen leyendo los archivos `.http`, `.rest` y `.https`.
   Cada endpoint se abre en el editor con método, URL (`URL base` del proyecto + ruta),
   headers y body detectados.
+- **Reporte de fallos**: botón fijo **Reportar un problema** y ventana de reporte con el último
+  fallo o una descripción, vista previa del issue, **Copiar reporte** y **Abrir issue en GitHub**.
+  Los fallos se guardan en `failures.json` (máximo 20, agrupados y con credenciales redactadas)
+  y la app de escritorio abre el reporte directamente si el API o la ventana fallan al arrancar.
 - Al añadir un proyecto se detecta su stack (`package.json`, `go.mod`, `requirements.txt`,
   `pom.xml`, `Cargo.toml`, `*.csproj`, `composer.json`, `Gemfile`, `mix.exs`, `pubspec.yaml`,
   `index.html`) y se marca como **Frontend**, **Backend** o **Frontend + Backend**, con sus
@@ -253,9 +272,10 @@ la carpeta de instalación de solo lectura del AppImage ni `/opt` en Linux. `boo
 
 ## Datos
 
-Las colecciones, los proyectos y el historial se guardan en `apps/api/data/store.json` (no versionado).
+Las colecciones, los proyectos, las variables y el historial se guardan en `apps/api/data/store.json` (no versionado).
+Los fallos recientes para el reporte viven en `apps/api/data/failures.json`.
 La configuración de IA y su clave viven en `apps/api/data/ai-config.json`, también fuera del repo.
-En la app instalada, ambos archivos están en `%APPDATA%\HttpMotion\data` (Windows) o
+En la app instalada, estos archivos están en `%APPDATA%\HttpMotion\data` (Windows) o
 `~/.config/HttpMotion/data` (Linux); el runtime actualizable vive en `%APPDATA%\HttpMotion\runtime`
 o `~/.config/HttpMotion/runtime`.
 Quitar un proyecto de la vista solo lo olvida: no borra la carpeta del disco.

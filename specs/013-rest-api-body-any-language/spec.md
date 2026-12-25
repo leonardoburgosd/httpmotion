@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Revisa el flujo de Proyectos: cuando se ingresa a un proyecto en C# y se accede a un HTTP POST me muestra el body, sin embargo, cuando ingreso a un proyecto en TypeScript con NestJS no me muestra nada; debería mostrarme en cualquier lenguaje de programación mientras sea una API REST."
 

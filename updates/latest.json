@@ -1,44 +1,54 @@
 {
   "schema": 1,
-  "commit": "eed8841716b4318d1ceb8ff8147d45a6fb060506",
-  "version": "0.6.0",
-  "publishedAt": "2026-12-21T22:27:14.364Z",
-  "notes": "Actualización del commit eed8841",
+  "commit": "c563d052ef4e146f80cef3b8a02e002d436e967a",
+  "version": "0.7.0",
+  "publishedAt": "2026-12-23T04:44:50.946Z",
+  "notes": "Variables, reporte de fallos y body JSON REST en cualquier lenguaje.",
   "files": [
     {
       "path": "api.cjs",
-      "sha256": "f99eb5a3750225566a15c48bb2c96f448b0b1c7b02f4a6d01076f4906f773eb6",
-      "size": 1299621
+      "sha256": "5bf96c96474274f78dcbe04420c9bc59752be263ff2155297cc9dbc17e8f69a6",
+      "size": 2290700
     },
     {
       "path": "build-info.json",
-      "sha256": "bcb71e0f0cbe61e7298f45cbea6b160c04938596769d2d3305bce2d322b4d88c",
+      "sha256": "812383605cc3ca400e798b990f22907ede80945684c4c740230c880dc2275481",
       "size": 122
     },
     {
       "path": "main.cjs",
-      "sha256": "13ec405907b8c70d478f5ca879d7077b904da3ccca1642a4c00c49fa6ca31c47",
-      "size": 20545
+      "sha256": "181319b27395b31f06058ee5df954027b58c95a44c4d287736e7131b89fe912a",
+      "size": 29799
     },
     {
       "path": "preload.cjs",
-      "sha256": "11ff1e07b1173104c9f09db029fed9de2f6d7a0788d9f4e319fbe02db7b0a02a",
-      "size": 2831
+      "sha256": "205dd29bbb4c50124f4d0d2cf68729588ae193659178f86f807ff07695d918d9",
+      "size": 4023
     },
     {
-      "path": "web/assets/index-8BsSUft2.css",
-      "sha256": "9f76a1700d352b4a23f23288cbd1fbcb23bc9d6740e7a3f4d87abd342d68d260",
-      "size": 21799
+      "path": "web/assets/main-C_CK4qHr.js",
+      "sha256": "4950ee0f27a5bcef2fa421804b3881d276dc305ea4d5cfa420d8a3622d0b0e8f",
+      "size": 40767
     },
     {
-      "path": "web/assets/index-DYpsGZKS.js",
-      "sha256": "ddf8139c274c24ead571b7f7cbd58485f1ca4e7f962b4867b11ec0d241d133fa",
-      "size": 261337
+      "path": "web/assets/report-DTrUsfrH.js",
+      "sha256": "c1bd3028e2b8100dce86dca00eab587fd6b431d0cb3d157bb8b2392e108bad5f",
+      "size": 2356
+    },
+    {
+      "path": "web/assets/styles-Bbw7v-6W.js",
+      "sha256": "b1a6153166b8af89c8498b95c89a3778095847f07d06c262081d724a7f436538",
+      "size": 233237
+    },
+    {
+      "path": "web/assets/styles-D3wnE7fZ.css",
+      "sha256": "f9ba07474f1c9bd6a34f412dadef9cbb6337067787d1a8ff333378303026b59a",
+      "size": 23126
     },
     {
       "path": "web/fonts/Montserrat-OFL.txt",
-      "sha256": "8b7141c03fa4f8d44e6345d5d4931709290f0f67875e452e95ac1fd3a027802e",
-      "size": 4400
+      "sha256": "41cbef8d8a37b9e58a3c613a8958014bfc58801569c40211dfb251f600c6d718",
+      "size": 4492
     },
     {
       "path": "web/fonts/Montserrat-Variable.woff2",
@@ -52,13 +62,18 @@
     },
     {
       "path": "web/index.html",
-      "sha256": "d3e6249bf81e33d9c34c9f173eaa3e3feef481c39a23c455df47d1d51f63afc6",
-      "size": 594
+      "sha256": "6cf951a1ad6de37154a9bc3c91893c3414d485b993bd2285a083b9bc25086ca9",
+      "size": 696
+    },
+    {
+      "path": "web/report.html",
+      "sha256": "6ef197e9ae500812a4229a8a2feac98c79470ffa333190e2e4bcd486d7707e1b",
+      "size": 501
     },
     {
       "path": "web/updater-lib.cjs",
-      "sha256": "69bad33a3d875883b26db37eb83b260f3c035aef821e0b03d85f8248cb582fc4",
-      "size": 2403
+      "sha256": "98ec47b3f90d6ae000d36ed950eb3da6251a88f0bfe583c97ade140feed2369f",
+      "size": 2468
     }
   ]
 }

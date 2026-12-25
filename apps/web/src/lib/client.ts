@@ -2,9 +2,13 @@ import type {
   AiConfig,
   AiConfigInput,
   AiTestResult,
+  AppFailure,
   AppState,
   Collection,
+  DiagnosticsSnapshot,
   DirectoryListing,
+  FailureInput,
+  KeyValue,
   ProjectSummary,
   RequestDef,
   SendRequestPayload,
@@ -63,6 +67,16 @@ export const api = {
     }),
 
   clearHistory: () => request<void>('/api/history', { method: 'DELETE' }),
+
+  saveVariables: (variables: KeyValue[]) =>
+    request<{ variables: KeyValue[] }>('/api/variables', body({ variables }, 'PUT')),
+
+  diagnostics: () => request<DiagnosticsSnapshot>('/api/diagnostics'),
+
+  reportFailure: (input: FailureInput) =>
+    request<{ failure: AppFailure; warning?: string }>('/api/diagnostics', body(input, 'POST')),
+
+  clearDiagnostics: () => request<void>('/api/diagnostics', { method: 'DELETE' }),
 
   fsRoots: () => request<{ roots: string[]; home: string }>('/api/fs/roots'),
 

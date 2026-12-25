@@ -2,8 +2,9 @@ import type { AuthMode, BodyMode, KeyValue, RequestDef } from '@httpmotion/share
 
 import { KeyValueEditor } from './KeyValueEditor';
 import { MethodSelect } from './MethodSelect';
+import { VariablesPanel } from './VariablesPanel';
 
-export type RequestTab = 'params' | 'headers' | 'body' | 'auth';
+export type RequestTab = 'params' | 'headers' | 'body' | 'auth' | 'variables';
 
 const BODY_MODES: { value: BodyMode; label: string }[] = [
   { value: 'none', label: 'none' },
@@ -33,6 +34,13 @@ interface RequestBuilderProps {
   isSaved: boolean;
   dirty: boolean;
   error: string | null;
+  variables?: KeyValue[];
+  variablesLoading?: boolean;
+  variablesSaving?: boolean;
+  variablesError?: string | null;
+  onSaveVariables?: (variables: KeyValue[]) => Promise<KeyValue[] | void> | void;
+  onRetryVariables?: () => void;
+  onVariablesDirtyChange?: (dirty: boolean) => void;
 }
 
 export function RequestBuilder({
@@ -46,6 +54,13 @@ export function RequestBuilder({
   isSaved,
   dirty,
   error,
+  variables = [],
+  variablesLoading = false,
+  variablesSaving = false,
+  variablesError = null,
+  onSaveVariables,
+  onRetryVariables,
+  onVariablesDirtyChange,
 }: RequestBuilderProps) {
   const paramsCount = enabledCount(draft.params);
   const headersCount = enabledCount(draft.headers);
@@ -55,6 +70,7 @@ export function RequestBuilder({
     { key: 'headers', label: 'Headers', count: headersCount },
     { key: 'body', label: 'Body' },
     { key: 'auth', label: 'Auth' },
+    { key: 'variables', label: 'Variables' },
   ];
 
   return (
@@ -235,6 +251,18 @@ export function RequestBuilder({
             ) : null}
 
           </div>
+        ) : null}
+
+        {activeTab === 'variables' ? (
+          <VariablesPanel
+            variables={variables}
+            loading={variablesLoading}
+            saving={variablesSaving}
+            error={variablesError}
+            onSave={onSaveVariables ?? (() => undefined)}
+            onRetry={onRetryVariables}
+            onDirtyChange={onVariablesDirtyChange}
+          />
         ) : null}
       </div>
     </section>

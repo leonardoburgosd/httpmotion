@@ -15,6 +15,9 @@ const MAX_BODY_CHARS = 2_000_000;
 
 export class ValidationError extends Error {}
 
+/** Error de red o del destino al ejecutar una request ya validada. */
+export class RequestError extends Error {}
+
 function asRecord(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null) {
     throw new ValidationError('Se esperaba un objeto JSON.');
@@ -111,8 +114,17 @@ function describeError(error: unknown): string {
   return String(error);
 }
 
-export async function executeRequest(payload: SendRequestPayload): Promise<SendResult> {
-  const { url, headers, body } = composeRequest(payload);
+export async function executeRequest(
+  payload: SendRequestPayload,
+  variables: readonly KeyValue[] = [],
+): Promise<SendResult> {
+  let composed: ReturnType<typeof composeRequest>;
+  try {
+    composed = composeRequest(payload, variables);
+  } catch (error) {
+    throw new ValidationError(error instanceof Error ? error.message : String(error));
+  }
+  const { url, headers, body } = composed;
 
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -145,7 +157,7 @@ export async function executeRequest(payload: SendRequestPayload): Promise<SendR
       finalUrl: response.url === '' ? url : response.url,
     };
   } catch (error) {
-    throw new ValidationError(describeError(error));
+    throw new RequestError(describeError(error));
   } finally {
     clearTimeout(timeout);
   }

@@ -34,6 +34,7 @@ describe('UI [AC-014] rutas y manifiestos de actualización', () => {
     expect(isAllowedUpdatePath('api.cjs')).toBe(true);
     expect(isAllowedUpdatePath('build-info.json')).toBe(true);
     expect(isAllowedUpdatePath('web/index.html')).toBe(true);
+    expect(isAllowedUpdatePath('web/report.html')).toBe(true);
     expect(isAllowedUpdatePath('web/assets/app.js')).toBe(true);
 
     expect(isAllowedUpdatePath('../evil.txt')).toBe(false);

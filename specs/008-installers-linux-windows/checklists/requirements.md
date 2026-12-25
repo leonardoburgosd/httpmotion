@@ -35,8 +35,8 @@
   (ignorada por Git) con `HttpMotion-Setup-<versión>.exe`, `HttpMotion-<versión>-x64.AppImage`,
   `HttpMotion-<versión>-amd64.deb`, `SHA256SUMS.txt` e `installers.json`; versión única en
   `apps/desktop/package.json`; comando `rushx installers` por plataforma; CI con matriz Windows
-  y Ubuntu que junta ambos resultados; Linux solo AppImage y deb x64; sin firma ni publicación
-  en releases.
+  y Ubuntu que junta ambos resultados y publica/actualiza la GitHub Release `vX.Y.Z` con los
+  instaladores usando `github.token`; Linux solo AppImage y deb x64; sin firma externa.
 - La sección **Interface Contracts** es obligatoria en la plantilla del proyecto (principio III
   de la constitución): define la tabla de archivos de salida, la configuración de
   `electron-builder` para Windows y Linux, el flujo de CI y las rutas de datos por sistema. El

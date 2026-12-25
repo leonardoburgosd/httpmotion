@@ -1,8 +1,9 @@
-import type { DesktopBridge } from '@httpmotion/shared';
+import type { DesktopBridge, ReportBridge } from '@httpmotion/shared';
 
 declare global {
   interface Window {
     httpmotionDesktop?: DesktopBridge;
+    httpmotionReport?: ReportBridge;
   }
 }
 
@@ -10,4 +11,10 @@ declare global {
 export function getDesktopBridge(): DesktopBridge | null {
   if (typeof window === 'undefined') return null;
   return window.httpmotionDesktop ?? null;
+}
+
+/** Devuelve el puente de la página de reporte si corre en su propia ventana. */
+export function getReportBridge(): ReportBridge | null {
+  if (typeof window === 'undefined') return null;
+  return window.httpmotionReport ?? null;
 }

@@ -3,6 +3,8 @@ import { z } from 'zod';
 import type {
   AuthMode,
   BodyMode,
+  FailureKind,
+  FailureInput,
   HttpMethod,
   KeyValue,
   RequestAuth,
@@ -68,4 +70,37 @@ export const requestDefSchema: z.ZodType<RequestDef> = requestDefObject;
 export const sendRequestPayloadSchema: z.ZodType<SendRequestPayload> = requestDefObject.omit({
   id: true,
   name: true,
+});
+
+export const variablesPayloadSchema = z.object({
+  variables: z.array(
+    z.object({
+      id: z.string().optional(),
+      key: z.string(),
+      value: z.string(),
+      enabled: z.boolean(),
+    }),
+  ),
+});
+
+export const failureKindSchema: z.ZodType<FailureKind> = z.enum([
+  'startup',
+  'main',
+  'renderer',
+  'api',
+]);
+
+export const failureInputSchema: z.ZodType<FailureInput> = z.object({
+  kind: failureKindSchema,
+  fatal: z.boolean(),
+  message: z.string().min(1),
+  stack: z.string().optional(),
+  context: z.string().optional(),
+});
+
+export const reportDraftSchema = z.object({
+  description: z.string(),
+  contact: z.string(),
+  includeTrace: z.boolean(),
+  failureId: z.string().nullable(),
 });

@@ -3,7 +3,7 @@ const fsp = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 
-const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, clipboard, ipcMain, shell } = require('electron');
 
 const { isUpdateAvailable } = require('./web/updater-lib.cjs');
 
@@ -20,7 +20,12 @@ if (!gotLock) {
 } else {
   let runningApi = null;
   let mainWindow = null;
+  let reportWindow = null;
   let updateTimer = null;
+  let apiModule = null;
+  let reportInitialFailureId = null;
+  let reportWarning = null;
+  let fatalHandling = false;
 
   // ------------------------------------------------------------ updater state
 
@@ -479,6 +484,216 @@ if (!gotLock) {
     }
   };
 
+  // --------------------------------------------------------------- fallos
+
+  const failuresFile = () => path.join(app.getPath('userData'), 'data', 'failures.json');
+
+  const loadApiModule = () => {
+    if (!apiModule) apiModule = require(path.join(runtimeDir, 'api.cjs'));
+    return apiModule;
+  };
+
+  const readFailuresFallback = async () => {
+    try {
+      const parsed = JSON.parse(await fsp.readFile(failuresFile(), 'utf8'));
+      if (!parsed || !Array.isArray(parsed.failures)) return [];
+      return parsed.failures.filter((item) => item && typeof item.id === 'string');
+    } catch {
+      return [];
+    }
+  };
+
+  const writeFailuresFallback = async (failures) => {
+    await fsp.mkdir(path.dirname(failuresFile()), { recursive: true });
+    await fsp.writeFile(
+      failuresFile(),
+      `${JSON.stringify({ failures }, null, 2)}\n`,
+      'utf8',
+    );
+  };
+
+  const recordDesktopFailure = async (input) => {
+    try {
+      const api = loadApiModule();
+      if (typeof api.recordFailure === 'function') {
+        const result = await api.recordFailure(input);
+        reportWarning = result?.warning ?? null;
+        return result?.failure ?? null;
+      }
+    } catch {
+      // El servicio local no está disponible: se guarda directamente en disco.
+    }
+
+    try {
+      const failures = await readFailuresFallback();
+      const at = new Date().toISOString();
+      const failure = {
+        id: crypto.randomUUID(),
+        sequence: failures.reduce((max, item) => Math.max(max, Number(item.sequence) || 0), 0) + 1,
+        at,
+        kind: input.kind,
+        fatal: Boolean(input.fatal),
+        message: String(input.message ?? '').slice(0, 1000),
+        ...(input.stack !== undefined ? { stack: String(input.stack).slice(0, 20000) } : {}),
+        ...(input.context !== undefined ? { context: String(input.context).slice(-8000) } : {}),
+        count: 1,
+        lastAt: at,
+      };
+      await writeFailuresFallback([failure, ...failures].slice(0, 20));
+      reportWarning = null;
+      return failure;
+    } catch {
+      reportWarning = 'No se pudo guardar el fallo en el disco.';
+      return null;
+    }
+  };
+
+  const readReportContext = async () => {
+    let failures = [];
+    let build = { version: 'desconocido', commit: 'desconocido' };
+    let usedApi = false;
+    try {
+      const api = loadApiModule();
+      if (typeof api.readFailures === 'function' && typeof api.readBuildInfo === 'function') {
+        [failures, build] = await Promise.all([api.readFailures(), api.readBuildInfo()]);
+        usedApi = true;
+      }
+    } catch {
+      usedApi = false;
+    }
+    if (!usedApi) {
+      failures = await readFailuresFallback();
+      try {
+        const parsed = JSON.parse(
+          await fsp.readFile(path.join(runtimeDir, 'build-info.json'), 'utf8'),
+        );
+        if (parsed && typeof parsed.version === 'string' && typeof parsed.commit === 'string') {
+          build = { version: parsed.version, commit: parsed.commit };
+        }
+      } catch {
+        // build-info ausente o corrupto.
+      }
+    }
+    return {
+      failures,
+      build,
+      platform: process.platform,
+      initialFailureId: reportInitialFailureId,
+      autoOpen: true,
+      ...(reportWarning ? { warning: reportWarning } : {}),
+    };
+  };
+
+  const clearReportFailures = async () => {
+    reportWarning = null;
+    try {
+      const api = loadApiModule();
+      if (typeof api.clearFailures === 'function') {
+        await api.clearFailures();
+        return;
+      }
+    } catch {
+      // Sin servicio local se limpia el archivo directamente.
+    }
+    await writeFailuresFallback([]).catch(() => undefined);
+  };
+
+  const isSafeExternalUrl = (url) => typeof url === 'string' && /^https?:\/\//i.test(url);
+
+  const openExternalSafe = async (url) => {
+    if (!isSafeExternalUrl(url)) return false;
+    try {
+      await shell.openExternal(url);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const REPORT_ISSUE_PREFIX = 'https://github.com/leonardoburgosd/httpmotion/issues/new?';
+
+  const openReportExternal = async (url) => {
+    if (typeof url !== 'string' || !url.startsWith(REPORT_ISSUE_PREFIX)) return false;
+    try {
+      await shell.openExternal(url);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const openReportWindow = (failureId = null) => {
+    if (failureId) reportInitialFailureId = failureId;
+
+    if (reportWindow && !reportWindow.isDestroyed()) {
+      reportWindow.show();
+      reportWindow.focus();
+      reportWindow.webContents.reload();
+      return reportWindow;
+    }
+
+    reportWindow = new BrowserWindow({
+      width: 720,
+      height: 760,
+      minWidth: 520,
+      minHeight: 560,
+      title: 'Reportar un problema',
+      icon: path.join(appRoot, 'assets', 'icon.png'),
+      autoHideMenuBar: true,
+      show: false,
+      webPreferences: {
+        preload: path.join(runtimeDir, 'preload.cjs'),
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+        additionalArguments: ['--httpmotion-report=1'],
+      },
+    });
+
+    reportWindow.setMenuBarVisibility(false);
+    reportWindow.once('ready-to-show', () => {
+      if (reportWindow && !reportWindow.isDestroyed()) reportWindow.show();
+    });
+
+    reportWindow.webContents.setWindowOpenHandler(({ url: target }) => {
+      if (isSafeExternalUrl(target)) void shell.openExternal(target);
+      return { action: 'deny' };
+    });
+
+    reportWindow.webContents.on('will-navigate', (event, target) => {
+      if (!target.startsWith('file://')) {
+        event.preventDefault();
+        if (isSafeExternalUrl(target)) void shell.openExternal(target);
+      }
+    });
+
+    reportWindow.on('closed', () => {
+      reportWindow = null;
+      reportInitialFailureId = null;
+    });
+
+    void reportWindow
+      .loadFile(path.join(runtimeDir, 'web', 'report.html'))
+      .catch((error) => console.error(error));
+    return reportWindow;
+  };
+
+  const handleFatalFailure = async (input) => {
+    if (fatalHandling) {
+      openReportWindow(reportInitialFailureId);
+      return;
+    }
+    fatalHandling = true;
+    try {
+      const failure = await recordDesktopFailure(input);
+      openReportWindow(failure?.id ?? null);
+    } catch {
+      openReportWindow(null);
+    } finally {
+      fatalHandling = false;
+    }
+  };
+
   // -------------------------------------------------------------- ventana
 
   const windowFromEvent = (event) => BrowserWindow.fromWebContents(event.sender);
@@ -506,6 +721,27 @@ if (!gotLock) {
       windowFromEvent(event)?.close();
     });
     ipcMain.handle('window:is-maximized', (event) => windowFromEvent(event)?.isMaximized() ?? false);
+
+    ipcMain.handle('shell:open-external', (_event, url) => openExternalSafe(url));
+    ipcMain.handle('report:get-context', () => readReportContext());
+    ipcMain.handle('report:open-external', (_event, url) => openReportExternal(url));
+    ipcMain.handle('report:copy-text', (_event, text) => {
+      if (typeof text !== 'string') return false;
+      try {
+        clipboard.writeText(text);
+        return true;
+      } catch {
+        return false;
+      }
+    });
+    ipcMain.handle('report:clear-failures', async () => {
+      await clearReportFailures();
+      return readReportContext();
+    });
+    ipcMain.on('report:discard', (event) => {
+      const win = windowFromEvent(event);
+      if (win && win === reportWindow) win.close();
+    });
 
     ipcMain.handle('update:get-state', () => updateState);
     ipcMain.handle('update:check', () => checkForUpdate());
@@ -580,6 +816,15 @@ if (!gotLock) {
       }
     });
 
+    mainWindow.webContents.on('render-process-gone', (_event, details) => {
+      void handleFatalFailure({
+        kind: 'renderer',
+        fatal: true,
+        message: `La ventana principal se cerró inesperadamente (${details?.reason ?? 'desconocido'}).`,
+        context: `exitCode=${details?.exitCode ?? 'desconocido'}`,
+      });
+    });
+
     mainWindow.on('closed', () => {
       mainWindow = null;
     });
@@ -604,7 +849,7 @@ if (!gotLock) {
     registerWindowIpc();
 
     try {
-      const { startApi } = require(path.join(runtimeDir, 'api.cjs'));
+      const { startApi } = loadApiModule();
       runningApi = await startApi({ port: 0 });
       openWindow(runningApi.url);
 
@@ -615,12 +860,37 @@ if (!gotLock) {
       }
     } catch (error) {
       console.error(error);
-      dialog.showErrorBox(
-        'HttpMotion no pudo arrancar',
-        error?.stack ? error.stack : String(error),
-      );
-      app.quit();
+      await handleFatalFailure({
+        kind: 'startup',
+        fatal: true,
+        message: 'No se pudo iniciar el servicio local.',
+        stack: error?.stack ? error.stack : String(error),
+        context: 'Arranque de HttpMotion',
+      });
     }
+  });
+
+  process.on('uncaughtException', (error) => {
+    console.error(error);
+    void handleFatalFailure({
+      kind: 'main',
+      fatal: true,
+      message: error?.message ? error.message : String(error),
+      ...(error?.stack ? { stack: error.stack } : {}),
+      context: 'Proceso principal',
+    });
+  });
+
+  process.on('unhandledRejection', (reason) => {
+    console.error(reason);
+    const error = reason instanceof Error ? reason : null;
+    void handleFatalFailure({
+      kind: 'main',
+      fatal: true,
+      message: error?.message ? error.message : String(reason),
+      ...(error?.stack ? { stack: error.stack } : {}),
+      context: 'Proceso principal',
+    });
   });
 
   app.on('window-all-closed', () => {

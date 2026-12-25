@@ -160,6 +160,22 @@ Examples of foundational tasks (adjust based on your project):
 
 ---
 
+## Phase N+1: Entrega obligatoria (obligatoria en cada spec que cambie código)
+
+**Purpose**: Publicar la spec para que la app instalada la reciba. No se puede cerrar una spec
+sin esta fase (ver `docs/flujo-implementacion.md`, sección 3).
+
+- [ ] TXXX Subir `version` en `apps/desktop/package.json` (mayor que la publicada) y ejecutar
+  `rush build` y `cd apps/desktop && rushx build`
+- [ ] TXXX Ejecutar `cd apps/desktop && rushx pack-update` y `rushx verify-update`; incluir
+  `updates/latest.json` y `updates/files/**` en el mismo commit que la spec
+- [ ] TXXX Ejecutar `cd apps/desktop && rushx installers` en la plataforma actual y verificar el
+  instalador y `SHA256SUMS.txt`; dejar Linux al workflow `Installers`
+- [ ] TXXX Marcar `tasks.md` completo y confirmar que el diff no incluye `installers/`,
+  `apps/api/data/`, `apps/desktop/release/`, secretos ni artefactos no versionados
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

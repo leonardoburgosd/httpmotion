@@ -87,7 +87,8 @@ subir los cambios a GitHub en `main`.
 
 - Recompilar el proyecto en la máquina del usuario (se usa el precompilado de `updates/`).
 - Cambiar el formato del manifiesto, las URLs de GitHub o el flujo de CI de verificación.
-- Publicar releases automáticamente desde CI.
+- Publicar releases desde el flujo de actualizaciones (`ci.yml`); los instaladores los publica
+  automáticamente el flujo `Installers` en GitHub Releases.
 - Actualizar el propio `bootstrap.cjs` por el canal de actualizaciones (requiere instalador nuevo).
 
 ## Success Criteria

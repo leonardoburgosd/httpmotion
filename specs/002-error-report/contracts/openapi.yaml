@@ -1,0 +1,151 @@
+openapi: 3.1.0
+info:
+  title: HttpMotion API - Diagnóstico y reporte de fallos
+  version: 0.7.0
+  description: >
+    Contrato HTTP de la spec 002-error-report: lectura, registro y borrado de fallos, y
+    datos de compilación expuestos por salud para componer el issue.
+paths:
+  /api/diagnostics:
+    get:
+      summary: Devuelve los fallos guardados y los datos de compilación
+      responses:
+        "200":
+          description: Fallos más recientes primero y datos de compilación.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [failures, build]
+                properties:
+                  failures:
+                    type: array
+                    maxItems: 20
+                    items:
+                      $ref: "#/components/schemas/AppFailure"
+                  build:
+                    $ref: "#/components/schemas/BuildInfo"
+        "500":
+          description: Error interno.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      summary: Registra un fallo redactado y acotado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FailureInput"
+      responses:
+        "201":
+          description: Fallo registrado; puede incluir aviso si no se pudo escribir en disco.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [failure]
+                properties:
+                  failure:
+                    $ref: "#/components/schemas/AppFailure"
+                  warning:
+                    type: string
+        "400":
+          description: Tipo inválido o mensaje vacío.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      summary: Borra todos los fallos guardados
+      responses:
+        "204":
+          description: Fallos borrados.
+        "500":
+          description: Error interno.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /api/health:
+    get:
+      summary: Salud del API con versión y commit de compilación
+      responses:
+        "200":
+          description: Estado del servicio.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, dataDir, version, commit]
+                properties:
+                  ok:
+                    const: true
+                  dataDir:
+                    type: string
+                  version:
+                    type: string
+                  commit:
+                    type: string
+components:
+  schemas:
+    BuildInfo:
+      type: object
+      required: [version, commit]
+      properties:
+        version:
+          type: string
+        commit:
+          type: string
+        builtAt:
+          type: string
+    FailureInput:
+      type: object
+      required: [kind, fatal, message]
+      properties:
+        kind:
+          type: string
+          enum: [startup, main, renderer, api]
+        fatal:
+          type: boolean
+        message:
+          type: string
+          minLength: 1
+        stack:
+          type: string
+        context:
+          type: string
+    AppFailure:
+      type: object
+      required: [id, sequence, at, kind, fatal, message, count, lastAt]
+      properties:
+        id:
+          type: string
+        sequence:
+          type: integer
+        at:
+          type: string
+        kind:
+          type: string
+          enum: [startup, main, renderer, api]
+        fatal:
+          type: boolean
+        message:
+          type: string
+        stack:
+          type: string
+        context:
+          type: string
+        count:
+          type: integer
+          minimum: 1
+        lastAt:
+          type: string
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string

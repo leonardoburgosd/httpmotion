@@ -2,6 +2,9 @@ import type { AddressInfo } from 'node:net';
 
 import { app } from './app.js';
 
+export { clearFailures, readBuildInfo, readFailures, recordFailure } from './failures.js';
+export { dataDir } from './store.js';
+
 export interface RunningApi {
   port: number;
   url: string;

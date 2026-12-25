@@ -5,15 +5,24 @@ import express, { type Request, type RequestHandler, type Response } from 'expre
 
 import {
   createId,
+  normalizeVariables,
   type AiConfigInput,
   type Collection,
   type HistoryEntry,
   type Project,
 } from '@httpmotion/shared';
+import { failureInputSchema, variablesPayloadSchema } from '@httpmotion/shared/schemas';
 
 import { publicAiConfig, saveAiConfig, testAiConnection } from './ai.js';
-import { ValidationError, executeRequest, normalizeRequest, toSendPayload } from './proxy.js';
+import {
+  RequestError,
+  ValidationError,
+  executeRequest,
+  normalizeRequest,
+  toSendPayload,
+} from './proxy.js';
 import { guessBaseUrl, scanEndpoints } from './endpoints.js';
+import { clearFailures, readBuildInfo, readFailures, recordFailure } from './failures.js';
 import { assertProjectRoot, listDirectory, listRoots, summarizeProject } from './projects.js';
 import { dataDir, packageRoot, readState, recordHistory, updateState } from './store.js';
 
@@ -46,14 +55,65 @@ function param(req: Request, name: string): string {
   return Array.isArray(value) ? (value[0] ?? '') : (value ?? '');
 }
 
-app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, dataDir });
-});
+app.get(
+  '/api/health',
+  route(async (_req, res) => {
+    const build = await readBuildInfo();
+    res.json({ ok: true, dataDir, version: build.version, commit: build.commit });
+  }),
+);
 
 app.get(
   '/api/state',
   route(async (_req, res) => {
     res.json(await readState());
+  }),
+);
+
+app.put(
+  '/api/variables',
+  route(async (req, res) => {
+    const parsed = variablesPayloadSchema.safeParse(req.body);
+    if (!parsed.success) throw new ValidationError('Las variables no son válidas.');
+
+    const normalized = normalizeVariables(parsed.data.variables);
+    if (!normalized.ok) throw new ValidationError(normalized.error);
+
+    await updateState((state) => {
+      state.variables = normalized.variables;
+    });
+
+    res.json({ variables: normalized.variables });
+  }),
+);
+
+app.get(
+  '/api/diagnostics',
+  route(async (_req, res) => {
+    const [failures, build] = await Promise.all([readFailures(), readBuildInfo()]);
+    res.json({ failures, build });
+  }),
+);
+
+app.post(
+  '/api/diagnostics',
+  route(async (req, res) => {
+    const parsed = failureInputSchema.safeParse(req.body);
+    if (!parsed.success) throw new ValidationError('El fallo no es válido.');
+
+    const result = await recordFailure(parsed.data);
+    res.status(201).json({
+      failure: result.failure,
+      ...(result.warning ? { warning: result.warning } : {}),
+    });
+  }),
+);
+
+app.delete(
+  '/api/diagnostics',
+  route(async (_req, res) => {
+    await clearFailures();
+    res.status(204).end();
   }),
 );
 
@@ -297,7 +357,8 @@ app.post(
     const payload = toSendPayload(request);
 
     try {
-      const result = await executeRequest(payload);
+      const state = await readState();
+      const result = await executeRequest(payload, state.variables);
 
       const entry: HistoryEntry = {
         id: createId(),
@@ -311,7 +372,7 @@ app.post(
 
       res.json({ ok: true, result });
     } catch (error) {
-      if (!(error instanceof ValidationError)) throw error;
+      if (!(error instanceof ValidationError) && !(error instanceof RequestError)) throw error;
 
       const entry: HistoryEntry = {
         id: createId(),
@@ -322,6 +383,11 @@ app.post(
         at: new Date().toISOString(),
       };
       await recordHistory(entry).catch(() => undefined);
+
+      if (error instanceof ValidationError) {
+        res.status(400).json({ ok: false, error: error.message });
+        return;
+      }
 
       res.json({ ok: false, error: error.message });
     }
@@ -368,5 +434,13 @@ app.use((error: unknown, _req: Request, res: Response, _next: unknown) => {
   }
 
   console.error(error);
+  const message = error instanceof Error ? error.message : String(error);
+  const stack = error instanceof Error ? error.stack : undefined;
+  void recordFailure({
+    kind: 'api',
+    fatal: false,
+    message,
+    ...(stack !== undefined ? { stack } : {}),
+  }).catch(() => undefined);
   res.status(500).json({ error: 'Error interno del servidor.' });
 });

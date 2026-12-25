@@ -529,7 +529,7 @@ describe('Verificación de actualizaciones', () => {
     expect(lint).toBeGreaterThan(test);
 
     expect(workflow).toMatch(
-      /name: Verify updates\n\s+if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\n\s+working-directory: apps\/desktop\n\s+run: node scripts\/verify-update\.mjs/,
+      /name: Verify updates\r?\n\s+if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\r?\n\s+working-directory: apps\/desktop\r?\n\s+run: node scripts\/verify-update\.mjs/,
     );
   });
 
@@ -543,7 +543,6 @@ describe('Verificación de actualizaciones', () => {
     for (const workflow of workflows) {
       expect(workflow).not.toMatch(/secrets\./);
       expect(workflow).not.toMatch(/git\s+push/);
-      expect(workflow).not.toMatch(/gh\s+release|softprops\/action-gh-release|action-gh-release/);
       expect(workflow).not.toMatch(/github-pages|actions\/deploy-pages|deploy-pages|gh-pages/i);
       expect(workflow).not.toMatch(/vercel|netlify|surge\.sh|firebase\s+hosting/i);
       expect(workflow).not.toMatch(/upload-pages-artifact|upload-artifact.*web/i);
@@ -551,10 +550,14 @@ describe('Verificación de actualizaciones', () => {
 
     const ci = workflows[0] ?? '';
     const installers = workflows[1] ?? '';
+    expect(ci).not.toMatch(/gh\s+release|softprops\/action-gh-release|action-gh-release/);
     expect(ci).not.toContain('upload-artifact');
     expect(ci).not.toMatch(/https?:\/\//);
     expect(installers).toContain('HttpMotion-installers-');
     expect(installers).toContain('actions/upload-artifact@v4');
+    expect(installers).toContain('Publish installers to GitHub Release');
+    expect(installers).toContain('gh release create');
+    expect(installers).toContain('gh release upload');
 
     const desktopPackage = JSON.parse(
       await readFile(path.join(desktopDir, 'package.json'), 'utf8'),

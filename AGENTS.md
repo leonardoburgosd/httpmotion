@@ -23,7 +23,18 @@ rush test            # pruebas con Vitest
 rush lint            # lint con Biome
 cd apps/api && rushx start
 cd apps/desktop && rushx installer
+cd apps/desktop && rushx build
+cd apps/desktop && rushx pack-update
+cd apps/desktop && rushx verify-update
+cd apps/desktop && rushx installers
 ```
+
+La entrega de cada spec que cambie código de ejecución es obligatoria: subir la versión en
+`apps/desktop/package.json`, regenerar `updates/` con `rushx pack-update`, validarla con
+`rushx verify-update` y generar los instaladores de la plataforma actual con `rushx installers`.
+Al hacer push a `main`, el workflow `Installers` compila Windows y Linux y publica siempre la
+GitHub Release `v<versión>` con los instaladores, `SHA256SUMS.txt`, `installers.json` y el
+artefacto `HttpMotion-installers-<versión>`. Ver `docs/flujo-implementacion.md`.
 
 ## Reglas de arquitectura
 
@@ -41,6 +52,9 @@ cd apps/desktop && rushx installer
 - `store.json` es dato de usuario: cualquier cambio de forma necesita migración tolerante.
 - HttpMotion es solo de escritorio: no hay versión web publicada. `apps/web` es la interfaz que se
   empaqueta en Electron y el actualizador solo funciona en la app instalada.
+- Los instaladores se publican siempre en la GitHub Release `v<versión>` desde el workflow
+  `Installers` al hacer push a `main` (también manual o por tag `v*`), usando `github.token` con
+  `contents: write`. No se versionan binarios en Git ni se usan secretos externos.
 - Publicar un cambio en `updates/` exige subir la versión de `apps/desktop/package.json`; el botón
   `Actualizar` solo aparece cuando la versión publicada es mayor que la instalada, y los hashes
   solo deciden qué archivos se descargan.
@@ -66,8 +80,8 @@ persistencia. No las edites desde los comandos generados en `.opencode/`.
 - `rush build`, `rush test` y `rush lint` en verde.
 - Cada `AC-*` tiene una prueba que lo cubre.
 - Contratos (`spec.md`, `contracts/`, `data-model.md`) actualizados.
-- `tasks.md` completo.
-- Sin secretos, datos de usuario ni artefactos de build en el diff.
+- `tasks.md` completo, incluida la fase final obligatoria de entrega (versión, `updates/`, `verify-update` e instaladores).
+- Sin secretos, datos de usuario ni artefactos de build en el diff; `updates/` en el mismo commit que la spec.
 
 ## Convenciones
 

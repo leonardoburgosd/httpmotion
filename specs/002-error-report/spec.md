@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-13
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Detectar cuándo la aplicación falla bajo cualquier circunstancia, abrir una ventana donde el usuario indique qué falló y enviarlo al repositorio de GitHub para poder verificarlo."
 
@@ -189,21 +189,21 @@ incluye y que coincide con la vista previa mostrada.
 
 | Requirement | Acceptance criteria | Test |
 | ----------- | ------------------- | ---- |
-| FR-001 | AC-001, AC-008 | `[AC-001] registra y muestra el ultimo fallo` |
-| FR-002 | AC-006, AC-007 | `[AC-006] abre el reporte si el API no arranca` |
-| FR-003 | AC-001 | `[AC-001] abre el reporte desde el boton` |
-| FR-004 | AC-002 | `[AC-002] deshabilita con descripcion corta` |
-| FR-005 | AC-003 | `[AC-003] compone el issue del repositorio` |
-| FR-006 | AC-003 | `[AC-003] no publica sin confirmar en GitHub` |
-| FR-007 | AC-010 | `[AC-010] redacta credenciales de la traza` |
-| FR-008 | AC-011, AC-012 | `[AC-012] la vista previa coincide con el cuerpo` |
-| FR-009 | AC-009, AC-013 | `[AC-013] conserva solo los 20 fallos recientes` |
+| FR-001 | AC-001, AC-008 | `[AC-001] registra un fallo no fatal y lo devuelve con los datos de compilación`; `[AC-008] guarda errores no capturados de la interfaz sin abrir ventanas` |
+| FR-002 | AC-006, AC-007 | `[AC-006] si el API no arranca abre la ventana de reporte sin diálogo genérico`; `[AC-007] abre el reporte si el proceso de renderizado de la ventana principal se cae` |
+| FR-003 | AC-001 | `[AC-001] abre la pantalla de reporte desde Reportar un problema con el último fallo` |
+| FR-004 | AC-002 | `[AC-002] deshabilita Abrir issue con menos de 10 caracteres y muestra la ayuda` |
+| FR-005 | AC-003 | `[AC-003] compone el issue del repositorio`; `[AC-003] abre el issue del repositorio con título y cuerpo del contrato` |
+| FR-006 | AC-003 | `[AC-003] compone el issue del repositorio` |
+| FR-007 | AC-010 | `[AC-010] redacta credenciales de la traza`; `[AC-010] redacta la traza en el cuerpo final` |
+| FR-008 | AC-011, AC-012 | `[AC-011] excluye los detalles técnicos cuando el interruptor está apagado`; `[AC-012] la vista previa coincide carácter a carácter con el cuerpo copiado` |
+| FR-009 | AC-009, AC-013 | `[AC-013] conserva solo los 20 fallos recientes`; `[AC-009] conserva los fallos después de reiniciar el servicio` |
 | FR-010 | AC-014 | `[AC-014] borra los fallos guardados` |
-| FR-011 | AC-006 | `[AC-006] funciona sin el servicio local` |
-| FR-012 | AC-016 | `[AC-016] recorta la traza y avisa` |
-| FR-013 | AC-004, AC-005, AC-015 | `[AC-004] muestra el estado vacio` |
-| FR-014 | AC-017 | `[AC-017] agrupa fallos repetidos` |
-| FR-015 | AC-018 | `[AC-018] no incluye cuerpos ni respuestas` |
+| FR-011 | AC-006 | `[AC-006] si el API no arranca abre la ventana de reporte sin diálogo genérico`; `empaqueta report.html dentro de web sin cambiar la lista de archivos actualizables` |
+| FR-012 | AC-016 | `[AC-016] recorta la traza y avisa cuando no cabe`; `[AC-016] avisa cuando la traza se recorta para caber en el issue` |
+| FR-013 | AC-004, AC-005, AC-015 | `[AC-004] sin fallos muestra el estado vacío y permite reportar con los datos del entorno`; `[AC-005] muestra el error si no se puede abrir el navegador y deja Copiar reporte disponible`; `[AC-015] copia el cuerpo y anuncia Reporte copiado.` |
+| FR-014 | AC-017 | `[AC-017] agrupa fallos repetidos en una sola entrada con contador` |
+| FR-015 | AC-018 | `[AC-018] un envío fallido no guarda cuerpos ni respuestas en el reporte` |
 
 ## Assumptions
 

@@ -1,7 +1,7 @@
 {
   "name": "@httpmotion/desktop",
   "productName": "HttpMotion",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "HttpMotion de escritorio: host Electron e instaladores para Windows y Linux",
   "author": "HttpMotion",

@@ -80,20 +80,24 @@ comprobando las carpetas `installers/0.1.0/` y `installers/0.2.0/`, el manifiest
 
 ### User Story 4 - Generar ambos instaladores desde CI (Priority: P3)
 
-Como persona que mantiene el repositorio, quiero un flujo manual o por etiqueta que compile en
-Windows y en Linux y junte los dos instaladores en `installers/<versión>/`, para no depender de
-tener a mano una máquina de cada sistema.
+Como persona que mantiene el repositorio, quiero un flujo que se ejecute al subir a `main`, de
+forma manual o por etiqueta, compile en Windows y en Linux, junte los instaladores en
+`installers/<versión>/` y publique siempre una GitHub Release `v<versión>` con todos los
+artefactos, para no depender de tener a mano una máquina de cada sistema ni de descargar
+artefactos temporales de Actions.
 
 **Why this priority**: Windows y Linux no se pueden compilar de forma fiable en el mismo equipo;
-CI es la forma reproducible de obtener la carpeta completa.
+CI es la forma reproducible de obtener y distribuir la carpeta completa desde GitHub.
 
-**Independent Test**: Se puede probar lanzando el flujo manual en GitHub Actions, descargando el
-artefacto final y comprobando que contiene las tres variantes y el manifiesto.
+**Independent Test**: Se puede probar subiendo un cambio a `main`, lanzando el flujo manual o
+creando un tag `vX.Y.Z` en GitHub Actions, y comprobando que la release `vX.Y.Z` contiene las
+tres variantes, el manifiesto y las sumas verificables.
 
 **Acceptance Scenarios**:
 
-1. **AC-009** — **Given** el flujo de trabajo de instaladores, **When** se ejecuta manualmente o por un tag `vX.Y.Z`, **Then** corre en `windows-latest` y `ubuntu-latest`, cada uno ejecuta `rush install`, `rush build` y `rushx installers` en `apps/desktop`, y el job final junta ambos resultados en un artefacto único `HttpMotion-installers-X.Y.Z` con `installers/X.Y.Z/` completo (Windows, AppImage, deb, `SHA256SUMS.txt`, `installers.json`); si falta una plataforma, el flujo falla.
-2. **AC-010** — **Given** un tag `vX.Y.Z` cuyo valor no coincide con la versión de `apps/desktop/package.json`, **When** el flujo se ejecuta, **Then** falla antes de compilar con el mensaje `La etiqueta vX.Y.Z no coincide con la versión Y.Y.Y de apps/desktop/package.json.`; el flujo no usa secretos y no publica releases de GitHub.
+1. **AC-009** — **Given** el flujo de trabajo de instaladores, **When** se ejecuta por un push a `main`, manualmente o por un tag `vX.Y.Z`, **Then** corre en `windows-latest` y `ubuntu-latest`, cada uno ejecuta `rush install`, `rush build` y `rushx installers` en `apps/desktop`, y el job final junta ambos resultados en un artefacto único `HttpMotion-installers-X.Y.Z` con `installers/X.Y.Z/` completo (Windows, AppImage, deb, `SHA256SUMS.txt`, `installers.json`); si falta una plataforma, el flujo falla.
+2. **AC-010** — **Given** un tag `vX.Y.Z` cuyo valor no coincide con la versión de `apps/desktop/package.json`, **When** el flujo se ejecuta, **Then** falla antes de compilar con el mensaje `La etiqueta vX.Y.Z no coincide con la versión Y.Y.Y de apps/desktop/package.json.`; el flujo no usa secretos externos.
+3. **AC-012** — **Given** un push a `main`, una ejecución manual o un tag `vX.Y.Z` que termina de juntar y verificar los instaladores, **When** el job final se ejecuta, **Then** publica o actualiza la GitHub Release `vX.Y.Z` con `HttpMotion-Setup-X.Y.Z.exe`, `HttpMotion-X.Y.Z-x64.AppImage`, `HttpMotion-X.Y.Z-amd64.deb`, `SHA256SUMS.txt` e `installers.json` usando el token integrado de GitHub (`github.token`), sin secretos externos, de modo que los instaladores quedan siempre disponibles en GitHub.
 
 ---
 
@@ -130,10 +134,11 @@ artefacto final y comprobando que contiene las tres variantes y el manifiesto.
 - **FR-010**: Versiones anteriores en `installers/<otra-versión>/` MUST NOT modificarse ni borrarse.
 - **FR-011**: `installers/` MUST estar en `.gitignore`; ningún binario de instalador se versiona.
 - **FR-012**: La configuración de `electron-builder` MUST añadir los objetivos Linux (AppImage y deb, x64) con `productName` `HttpMotion`, `appId` `com.httpmotion.app`, icono de la spec 004, categoría de desarrollo y nombre de ejecutable `httpmotion`.
-- **FR-013**: El flujo de CI de instaladores MUST compilar Windows y Linux en matriz, juntar los resultados en un artefacto único con la estructura `installers/<versión>/` y fallar si falta una plataforma o si un tag `vX.Y.Z` no coincide con la versión de `apps/desktop/package.json`.
-- **FR-014**: El flujo de CI MUST NOT usar secretos ni publicar releases de GitHub; solo sube el artefacto del flujo.
+- **FR-013**: El flujo de CI de instaladores MUST ejecutarse en cada push a `main`, además de `workflow_dispatch` y tags `v*`, compilar Windows y Linux en matriz, juntar los resultados en un artefacto único con la estructura `installers/<versión>/` y fallar si falta una plataforma o si un tag `vX.Y.Z` no coincide con la versión de `apps/desktop/package.json`.
+- **FR-014**: El flujo de CI MUST usar solo el token integrado de GitHub (`github.token`, con permiso `contents: write` en el job final para publicar la release) y MUST NOT requerir secretos externos ni hacer `git push`.
 - **FR-015**: Los instaladores MUST incluir todo lo necesario para funcionar sin Node.js en la máquina destino, con el API compilado, la web y el icono, y los datos del usuario fuera de la carpeta de la app.
 - **FR-016**: Los archivos generados MUST mantener el nombre de artefacto y el manifiesto coherentes aunque `electron-builder` use nombres internos distintos.
+- **FR-017**: El flujo de CI MUST publicar o actualizar siempre la GitHub Release `v<versión>` con el `.exe`, el `.AppImage`, el `.deb`, `SHA256SUMS.txt` e `installers.json`; si la release ya existe, MUST reemplazar los assets con `--clobber` y MUST verificar las sumas antes de publicar.
 
 ### Interface Contracts *(mandatory)*
 
@@ -171,11 +176,12 @@ artefacto final y comprobando que contiene las tres variantes y el manifiesto.
   - `deb`: `artifactName`: `HttpMotion-${version}-amd64.${ext}` (se admite normalizar en el script si `electron-builder` no aplica la plantilla); dependencias estándar de Electron en Debian/Ubuntu.
 - `main.cjs`: sin cambios funcionales; en Linux `app.getPath('userData')` resuelve `~/.config/HttpMotion` y los datos quedan en `~/.config/HttpMotion/data`; el icono de la ventana se toma de `assets/icon.png`.
 - CI: nuevo `.github/workflows/installers.yml`:
-  - Disparadores: `workflow_dispatch` y `push` de tags `v*`.
+  - Disparadores: `push` a `main` y a tags `v*`, y `workflow_dispatch`.
   - Job `build` en matriz `[windows-latest, ubuntu-latest]`: checkout, Node 24, Rush install/build y `rushx installers` en `apps/desktop`; sube artefacto por plataforma.
-  - Job `collect` en `ubuntu-latest` (necesita `build`): descarga ambos artefactos, fusiona en `installers/<versión>/`, exige los tres instaladores (`HttpMotion-Setup-*.exe`, `*.AppImage`, `*.deb`) y sube `HttpMotion-installers-<versión>` (zip).
+  - Job `collect` en `ubuntu-latest` (necesita `[check-tag, build]` y permiso `contents: write`): descarga ambos artefactos, fusiona en `installers/<versión>/`, exige los tres instaladores (`HttpMotion-Setup-*.exe`, `*.AppImage`, `*.deb`), valida `sha256sum --check SHA256SUMS.txt` y sube `HttpMotion-installers-<versión>` (zip).
+  - Publicación: en el mismo job `collect`, usa `gh release view` y `gh release create v<versión> --target <commit> --title "HttpMotion <versión>" --notes <notes de updates/latest.json>` o `gh release upload --clobber` con `GH_TOKEN: ${{ github.token }}` para adjuntar los cinco archivos de `installers/<versión>/` a la GitHub Release `v<versión>`.
   - Comprobación de tag: si el disparador es un tag `v*`, compara el tag con `apps/desktop/package.json.version`; si no coincide, falla con `La etiqueta v<tag> no coincide con la versión <versión> de apps/desktop/package.json.`
-  - Sin secretos y sin `gh release` ni `git push`.
+  - Sin secretos externos y sin `git push`.
 - Sin dependencias nuevas en `apps/desktop` (se usa `electron-builder` ya presente y `node:fs`/`node:crypto`/`node:child_process`).
 
 #### HTTP (`apps/api`)
@@ -207,7 +213,7 @@ artefacto final y comprobando que contiene las tres variantes y el manifiesto.
 - Compilar instaladores de Linux en Windows o de Windows en Linux; para eso está CI.
 - macOS, Windows ARM, Linux ARM, `rpm`, `snap`, `flatpak` o versión portable en zip.
 - Firmar los instaladores con certificado o notarizar; siguen sin firma.
-- Publicar automáticamente en GitHub Releases, en una tienda o en un servidor de descargas; solo se genera la carpeta y el artefacto de CI.
+- Publicar en una tienda o en un servidor de descargas distinto de GitHub Releases; la publicación automática en GitHub Releases la hace el flujo `Installers`.
 - Actualizar la versión automáticamente o crear commits de versión; el cambio de versión se hace a mano en `apps/desktop/package.json`.
 - Actualizaciones precompiladas (spec 006) para Linux; solo aplican en la instalación de Windows.
 - Añadir un instalador web, MSI, instalador por máquina para todos los usuarios o desinstalador personalizado.
@@ -222,7 +228,7 @@ artefacto final y comprobando que contiene las tres variantes y el manifiesto.
 - **SC-003**: Cambiar de versión en `apps/desktop/package.json` produce una carpeta nueva con esa versión y deja intacta la anterior en el 100 % de los casos.
 - **SC-004**: Ante falta de compilación, versión inválida o fallo de empaquetado, no queda ningún archivo parcial en `installers/` en el 100 % de los casos.
 - **SC-005**: `git status` no muestra binarios de `installers/` después de generar instaladores.
-- **SC-006**: En CI, el flujo por tag o manual termina en verde solo si están las tres variantes (exe, AppImage, deb) con la versión de `package.json`, y falla si el tag no coincide.
+- **SC-006**: En CI, el flujo por push a `main`, manual o por tag termina en verde solo si están las tres variantes (exe, AppImage, deb) con la versión de `package.json`, falla si el tag no coincide, y deja la GitHub Release `v<versión>` con los cinco archivos publicados o actualizados.
 - **SC-007**: Tanto el instalador de Windows como el AppImage y el `.deb` arrancan la app sin Node.js instalado y sin conexión a internet, y `rush build`, `rush test` y `rush lint` siguen en verde sin dependencias nuevas.
 
 ### Traceability
@@ -242,18 +248,19 @@ artefacto final y comprobando que contiene las tres variantes y el manifiesto.
 | FR-011 | AC-008 | `[AC-008] installers ignorada por git` |
 | FR-012 | AC-003, AC-004 | `[AC-004] configuracion Linux` |
 | FR-013 | AC-009, AC-010 | `[AC-009] CI junta ambas plataformas` |
-| FR-014 | AC-010 | `[AC-010] CI valida tag sin secretos` |
+| FR-014 | AC-010, AC-012 | `[AC-010] CI valida tag sin secretos` |
 | FR-015 | AC-002, AC-004 | `[AC-002] funciona sin Node` |
 | FR-016 | AC-005 | `[AC-005] nombres normalizados` |
+| FR-017 | AC-012 | `[AC-012] publica instaladores en GitHub Release siempre` |
 
 ## Assumptions
 
 - La versión vigente se lee siempre de `apps/desktop/package.json`; actualizarla es un cambio manual de ese archivo antes de generar los instaladores. No hay incremento automático de versión.
 - `rushx installers` en Windows solo genera Windows y en Linux solo genera Linux; la carpeta completa con ambas plataformas se obtiene ejecutando el comando en cada sistema o con el flujo de CI. El script resumen en pantalla qué plataformas generó y cuáles faltan.
 - En CI, Windows compila el `.exe` y Ubuntu compila AppImage y `.deb`; el job final solo junta artefactos y verifica, sin volver a compilar.
-- `installers/` no se versiona para no subir binarios de ~100 MB por versión; el artefacto de CI y la carpeta local son la entrega. Si más adelante se quiere distribuir, se adjunta a una release de GitHub en otra feature.
+- `installers/` no se versiona en Git para no subir binarios de ~100 MB por versión; el flujo `Installers` los publica siempre como assets de la GitHub Release `v<versión>` además del artefacto de CI. La carpeta local queda como salida de desarrollo.
 - Los instaladores siguen sin firma: Windows SmartScreen puede avisar en Windows y Linux puede mostrar un aviso de origen si se descarga por navegador.
 - El AppImage y el `.deb` no aplican actualizaciones precompiladas de la spec 006 en esta versión; se actualizan reinstalando el instalador nuevo.
 - El icono de la app en Linux es el PNG de la spec 004; si la spec 004 no está implementada, se usa el icono PNG/ICO provisional actual del escritorio.
 - Las pruebas automatizadas cubren el script de recogida, validación de versión, manifiesto y sumas con archivos simulados; la ejecución real de los instaladores y la app sin Node/Internet se verifica a mano en Windows y Linux (o en CI).
-- El flujo de CI no publica nada ni usa secretos; subir el artefacto como zip permite descargarlo y descomprimirlo en cualquier equipo.
+- El flujo de CI usa el token integrado de GitHub sin secretos externos para publicar la release; subir el artefacto como zip permite además descargarlo y descomprimirlo en cualquier equipo.

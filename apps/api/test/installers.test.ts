@@ -466,6 +466,7 @@ describe('Instaladores de Windows y Linux', () => {
       'utf8',
     );
     expect(workflow).toMatch(/workflow_dispatch:/);
+    expect(workflow).toMatch(/push:\s*\n\s*branches:\s*\[main\]/);
     expect(workflow).toMatch(/tags:\s*\n\s*-\s*"v\*"/);
     expect(workflow).toContain('windows-latest');
     expect(workflow).toContain('ubuntu-latest');
@@ -473,6 +474,7 @@ describe('Instaladores de Windows y Linux', () => {
     expect(workflow).toContain('install-run-rush.js build');
     expect(workflow).toContain('node scripts/installers.mjs');
     expect(workflow).toContain('merge-installers.mjs');
+    expect(workflow).toContain('sha256sum --check SHA256SUMS.txt');
     expect(workflow).toContain('HttpMotion-installers-');
     expect(workflow).toContain('actions/upload-artifact@v4');
     expect(workflow).toContain('actions/download-artifact@v4');
@@ -502,7 +504,28 @@ describe('Instaladores de Windows y Linux', () => {
     expect(workflow).toContain('GITHUB_REF_NAME');
     expect(workflow).toMatch(/build:\s*\n\s*needs: check-tag/);
     expect(workflow).not.toMatch(/secrets\./);
-    expect(workflow).not.toMatch(/gh release|git push|softprops\/action-gh-release/);
+    expect(workflow).not.toMatch(/git push/);
+  });
+
+  it('[AC-012] publica instaladores en GitHub Release siempre', async () => {
+    const workflow = await readFile(
+      path.join(repoRoot, '.github', 'workflows', 'installers.yml'),
+      'utf8',
+    );
+    expect(workflow).toMatch(/on:[\s\S]*?push:[\s\S]*?branches:\s*\[main\]/);
+    expect(workflow).toMatch(/on:[\s\S]*?workflow_dispatch:/);
+    expect(workflow).toMatch(/on:[\s\S]*?tags:[\s\S]*?"v\*"/);
+    expect(workflow).toMatch(/collect:[\s\S]*?permissions:\s*\n\s*contents: write/);
+    expect(workflow).toContain('GH_TOKEN: ${{ github.token }}');
+    expect(workflow).toContain('Publish installers to GitHub Release');
+    expect(workflow).toContain('gh release view');
+    expect(workflow).toContain('gh release upload "$TAG" "$DIR"/* --clobber');
+    expect(workflow).toContain('gh release create "$TAG" "$DIR"/*');
+    expect(workflow).toContain('--target "$TARGET"');
+    expect(workflow).toContain('updates/latest.json');
+    expect(workflow).toContain('SHA256SUMS.txt');
+    expect(workflow).toContain('installers.json');
+    expect(workflow).not.toMatch(/secrets\./);
   });
 
   it('[AC-006] conserva versiones anteriores', async () => {

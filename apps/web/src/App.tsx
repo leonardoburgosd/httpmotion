@@ -4,9 +4,12 @@ import {
   createEmptyRequest,
   createKeyValuePair,
   suggestRequestName,
+  type AppFailure,
+  type BuildInfo,
   type Collection,
   type DesktopWindowState,
   type HistoryEntry,
+  type KeyValue,
   type ProjectSummary,
   type RequestDef,
   type SourceEndpoint,
@@ -16,6 +19,7 @@ import {
 
 import { AiView } from './components/AiView';
 import { ProjectsView } from './components/ProjectsView';
+import { ReportView } from './components/ReportView';
 import { RequestBuilder, type RequestTab } from './components/RequestBuilder';
 import { ResponsePanel } from './components/ResponsePanel';
 import { SaveDialog } from './components/SaveDialog';
@@ -35,9 +39,20 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function browserPlatform(): string {
+  if (typeof navigator === 'undefined') return 'desconocido';
+  return navigator.platform || navigator.userAgent || 'desconocido';
+}
+
 export function App() {
   const [collections, setCollections] = useState<Collection[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const [variables, setVariables] = useState<KeyValue[]>([]);
+  const [variablesLoading, setVariablesLoading] = useState(true);
+  const [variablesSaving, setVariablesSaving] = useState(false);
+  const [variablesError, setVariablesError] = useState<string | null>(null);
+  const [variablesDirty, setVariablesDirty] = useState(false);
+  const [variablesWarning, setVariablesWarning] = useState<string | null>(null);
 
   const [view, setView] = useState<View>('proyectos');
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
@@ -53,6 +68,14 @@ export function App() {
   const [activeTab, setActiveTab] = useState<RequestTab>('params');
   const [error, setError] = useState<string | null>(null);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportFailures, setReportFailures] = useState<AppFailure[]>([]);
+  const [reportBuild, setReportBuild] = useState<BuildInfo>({
+    version: 'desconocido',
+    commit: 'desconocido',
+  });
   const [windowState, setWindowState] = useState<DesktopWindowState | null>(() =>
     getDesktopBridge() ? INITIAL_WINDOW_STATE : null,
   );
@@ -71,6 +94,35 @@ export function App() {
     setHistory(state.history);
   }, []);
 
+  const loadVariables = useCallback(async () => {
+    setVariablesLoading(true);
+    try {
+      const state = await api.state();
+      setVariables(state.variables ?? []);
+      setVariablesError(null);
+    } catch (cause) {
+      setVariablesError(errorMessage(cause));
+    } finally {
+      setVariablesLoading(false);
+    }
+  }, []);
+
+  const saveVariables = async (next: KeyValue[]): Promise<KeyValue[]> => {
+    setVariablesSaving(true);
+    setVariablesError(null);
+    try {
+      const saved = await api.saveVariables(next);
+      setVariables(saved.variables);
+      setVariablesWarning(null);
+      return saved.variables;
+    } catch (cause) {
+      setVariablesError(errorMessage(cause));
+      throw cause;
+    } finally {
+      setVariablesSaving(false);
+    }
+  };
+
   const loadProjects = useCallback(async () => {
     setProjectsLoading(true);
     try {
@@ -85,7 +137,40 @@ export function App() {
 
   useEffect(() => {
     refresh().catch((cause: unknown) => setError(errorMessage(cause)));
-  }, [refresh]);
+    void loadVariables();
+  }, [refresh, loadVariables]);
+
+  useEffect(() => {
+    const reportRendererFailure = (message: string, stack?: string) => {
+      if (typeof api.reportFailure !== 'function') return;
+      void api
+        .reportFailure({
+          kind: 'renderer',
+          fatal: false,
+          message,
+          ...(stack ? { stack } : {}),
+        })
+        .catch(() => undefined);
+    };
+    const onError = (event: ErrorEvent) => {
+      const error = event.error instanceof Error ? event.error : null;
+      reportRendererFailure(event.message || error?.message || 'Error no capturado', error?.stack);
+    };
+    const onRejection = (event: PromiseRejectionEvent) => {
+      const reason = event.reason;
+      const error = reason instanceof Error ? reason : null;
+      reportRendererFailure(
+        error?.message ?? String(reason ?? 'Promesa rechazada sin capturar'),
+        error?.stack,
+      );
+    };
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => {
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onRejection);
+    };
+  }, []);
 
   useEffect(() => {
     void loadProjects();
@@ -149,13 +234,34 @@ export function App() {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
         event.preventDefault();
+        if (variablesDirty) setVariablesWarning('Hay cambios sin guardar en las variables.');
         void send();
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [send]);
+  }, [send, variablesDirty]);
+
+  const openReport = async () => {
+    setReportOpen(true);
+    setReportLoading(true);
+    setReportError(null);
+    try {
+      const snapshot = await api.diagnostics();
+      setReportFailures(snapshot.failures ?? []);
+      setReportBuild(snapshot.build ?? { version: 'desconocido', commit: 'desconocido' });
+    } catch (cause) {
+      setReportError(errorMessage(cause));
+    } finally {
+      setReportLoading(false);
+    }
+  };
+
+  const clearReportFailures = async () => {
+    await api.clearDiagnostics();
+    setReportFailures([]);
+  };
 
   const saveExisting = async () => {
     if (!selection) return;
@@ -366,6 +472,11 @@ export function App() {
         />
 
         <div className="workspace">
+          {variablesWarning ? (
+            <div className="error-banner" role="status">
+              {variablesWarning}
+            </div>
+          ) : null}
           <RequestBuilder
             draft={draft}
             activeTab={activeTab}
@@ -377,6 +488,16 @@ export function App() {
             isSaved={selection !== null}
             dirty={dirty}
             error={error}
+            variables={variables}
+            variablesLoading={variablesLoading}
+            variablesSaving={variablesSaving}
+            variablesError={variablesError}
+            onSaveVariables={saveVariables}
+            onRetryVariables={() => void loadVariables()}
+            onVariablesDirtyChange={(next) => {
+              setVariablesDirty(next);
+              if (!next) setVariablesWarning(null);
+            }}
           />
           <ResponsePanel response={response} sending={sending} />
         </div>
@@ -391,6 +512,29 @@ export function App() {
           onCancel={() => setSaveOpen(false)}
           onConfirm={(options) => void handleConfirmSave(options)}
         />
+      ) : null}
+
+      {reportOpen ? (
+        <ReportView
+          failures={reportFailures}
+          buildInfo={reportBuild}
+          platform={browserPlatform()}
+          loading={reportLoading}
+          error={reportError}
+          onRetry={() => void openReport()}
+          onClearFailures={clearReportFailures}
+          onDiscard={() => setReportOpen(false)}
+        />
+      ) : null}
+
+      {!reportOpen ? (
+        <button
+          type="button"
+          className="button secondary report-trigger"
+          onClick={() => void openReport()}
+        >
+          Reportar un problema
+        </button>
       ) : null}
     </div>
   );

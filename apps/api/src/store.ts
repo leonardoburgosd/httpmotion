@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { HISTORY_LIMIT, type AppState, type HistoryEntry } from '@httpmotion/shared';
+import { HISTORY_LIMIT, createId, type AppState, type HistoryEntry, type KeyValue } from '@httpmotion/shared';
 
 /**
  * `apps/api` — works from `src` (tsx) and `dist` (node).
@@ -27,7 +27,29 @@ let cache: AppState | null = null;
 let writeQueue: Promise<unknown> = Promise.resolve();
 
 function emptyState(): AppState {
-  return { collections: [], history: [], projects: [] };
+  return { collections: [], history: [], projects: [], variables: [] };
+}
+
+function sanitizeVariables(value: unknown): KeyValue[] {
+  if (!Array.isArray(value)) return [];
+  const result: KeyValue[] = [];
+  for (const item of value) {
+    if (result.length >= 100) break;
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) continue;
+    const record = item as Record<string, unknown>;
+    if (typeof record.key !== 'string') continue;
+    const key = record.key.trim();
+    if (key === '') continue;
+    if (typeof record.value !== 'string') continue;
+    if (typeof record.enabled !== 'boolean') continue;
+    result.push({
+      id: typeof record.id === 'string' && record.id !== '' ? record.id : createId(),
+      key,
+      value: record.value,
+      enabled: record.enabled,
+    });
+  }
+  return result;
 }
 
 async function load(): Promise<AppState> {
@@ -45,6 +67,7 @@ async function load(): Promise<AppState> {
             baseUrl: typeof project.baseUrl === 'string' ? project.baseUrl : '',
           }))
         : [],
+      variables: sanitizeVariables(parsed.variables),
     };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;

@@ -227,6 +227,7 @@ export interface AppState {
   collections: Collection[];
   history: HistoryEntry[];
   projects: Project[];
+  variables: KeyValue[];
 }
 
 /** Estado de la ventana principal que el escritorio informa a la web. */
@@ -243,6 +244,7 @@ export interface DesktopBridge {
   close(): void;
   isMaximized(): Promise<boolean>;
   onWindowStateChange(callback: (state: DesktopWindowState) => void): () => void;
+  openExternal?(url: string): Promise<boolean>;
 }
 
 /** Información de compilación de la app instalada (build-info.json). */
@@ -250,6 +252,371 @@ export interface BuildInfo {
   version: string;
   commit: string;
   builtAt?: string;
+}
+
+export type FailureKind = 'startup' | 'main' | 'renderer' | 'api';
+
+export interface AppFailure {
+  id: string;
+  sequence: number;
+  at: string;
+  kind: FailureKind;
+  fatal: boolean;
+  message: string;
+  stack?: string;
+  context?: string;
+  count: number;
+  lastAt: string;
+}
+
+export interface FailureInput {
+  kind: FailureKind;
+  fatal: boolean;
+  message: string;
+  stack?: string;
+  context?: string;
+}
+
+export interface ReportDraft {
+  description: string;
+  contact: string;
+  includeTrace: boolean;
+  failureId: string | null;
+}
+
+export interface ReportPayload {
+  title: string;
+  labels: string[];
+  body: string;
+  url: string;
+  truncated: boolean;
+}
+
+export interface DiagnosticsSnapshot {
+  failures: AppFailure[];
+  build: BuildInfo;
+}
+
+export interface ReportContext {
+  failures: AppFailure[];
+  build: BuildInfo;
+  platform: string;
+  initialFailureId: string | null;
+  autoOpen: boolean;
+  warning?: string;
+}
+
+export interface ReportBridge {
+  getContext(): Promise<ReportContext>;
+  openExternal(url: string): Promise<boolean>;
+  copyText(text: string): Promise<boolean>;
+  clearFailures(): Promise<ReportContext>;
+  discard(): void;
+}
+
+export const REPORT_REPOSITORY = 'leonardoburgosd/httpmotion';
+
+export const REPORT_LIMITS = {
+  minDescription: 10,
+  maxDescription: 4_000,
+  maxContact: 200,
+  maxMessage: 1_000,
+  maxStack: 20_000,
+  maxStackLines: 40,
+  maxLogLines: 50,
+  maxBody: 7_000,
+  maxFailures: 20,
+  maxEntryBytes: 20_000,
+  maxTotalBytes: 200_000,
+  repeatWindowMs: 2 * 60 * 1000,
+} as const;
+
+export const TRUNCATED_TRACE_MARKER = '… (traza recortada)';
+
+const SENSITIVE_KEY =
+  '(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|token|password|passwd|pwd|secret|authorization|x-api-key)';
+
+/** Replaces recognizable credentials and secrets with `[oculto]`. */
+export function redactSecrets(text: string): string {
+  if (typeof text !== 'string' || text === '') return text;
+  let output = text;
+
+  output = output.replace(
+    /(\bauthorization\s*[:=]\s*)([^\r\n]+)/gi,
+    (_match, prefix: string) => `${prefix}[oculto]`,
+  );
+  output = output.replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]+/gi, '$1 [oculto]');
+  output = output.replace(/\b(Basic)\s+[A-Za-z0-9+/=]{4,}/gi, '$1 [oculto]');
+  output = output.replace(
+    new RegExp(
+      `(["']?${SENSITIVE_KEY}["']?\\s*[:=]\\s*)(?!\\[oculto\\])(["']?)([^\\s"',;}\\]\\r\\n]+)(\\2)`,
+      'gi',
+    ),
+    (_match, prefix: string, quote: string) => `${prefix}${quote}[oculto]${quote}`,
+  );
+  output = output.replace(/\bsk-[A-Za-z0-9_-]{3,}\b/gi, '[oculto]');
+  output = output.replace(/\bsk_(?:live|test)_[A-Za-z0-9_-]+\b/gi, '[oculto]');
+  output = output.replace(/\bgh[pousr]_[A-Za-z0-9]{8,}\b/g, '[oculto]');
+  output = output.replace(/\bxox[baprs]-[A-Za-z0-9-]{6,}\b/g, '[oculto]');
+  output = output.replace(/\bAKIA[0-9A-Z]{12,}\b/g, '[oculto]');
+
+  return output;
+}
+
+/** Keeps the first `maxLines` lines and marks the text when it was cut. */
+export function truncateTrace(text: string, maxLines: number): string {
+  if (typeof text !== 'string' || text === '') return text ?? '';
+  const lines = text.split(/\r?\n/);
+  const limit = Math.max(0, Math.floor(maxLines));
+  if (lines.length <= limit) return text;
+  if (limit === 0) return TRUNCATED_TRACE_MARKER;
+  const kept = lines.slice(0, limit - 1);
+  return [...kept, TRUNCATED_TRACE_MARKER].join('\n');
+}
+
+function keepLastLines(text: string, maxLines: number): { text: string; truncated: boolean } {
+  if (typeof text !== 'string' || text === '') return { text: text ?? '', truncated: false };
+  const lines = text.split(/\r?\n/);
+  const limit = Math.max(0, Math.floor(maxLines));
+  if (lines.length <= limit) return { text, truncated: false };
+  if (limit === 0) return { text: TRUNCATED_TRACE_MARKER, truncated: true };
+  return {
+    text: [TRUNCATED_TRACE_MARKER, ...lines.slice(-(limit - 1))].join('\n'),
+    truncated: true,
+  };
+}
+
+function neutralizeUserText(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/\*\*/g, '\\*\\*')
+    .replace(/__/g, '\\_\\_')
+    .replace(/`/g, '\\`')
+    .replace(/^(\s*)([#>-])/gm, '$1\\$2');
+}
+
+function safeFailure(failure: AppFailure): AppFailure {
+  return {
+    ...failure,
+    message: truncateText(redactSecrets(failure.message), REPORT_LIMITS.maxMessage),
+    stack:
+      failure.stack === undefined
+        ? undefined
+        : truncateText(
+            truncateTrace(redactSecrets(failure.stack), REPORT_LIMITS.maxStackLines),
+            REPORT_LIMITS.maxStack,
+          ),
+    context:
+      failure.context === undefined
+        ? undefined
+        : keepLastLines(redactSecrets(failure.context), REPORT_LIMITS.maxLogLines).text,
+  };
+}
+
+function truncateText(text: string, maxChars: number): string {
+  if (text.length <= maxChars) return text;
+  if (maxChars <= 1) return text.slice(0, Math.max(0, maxChars));
+  return `${text.slice(0, maxChars - 1)}…`;
+}
+
+function failureSignature(failure: Pick<AppFailure, 'kind' | 'fatal' | 'message' | 'stack' | 'context'>): string {
+  return JSON.stringify([
+    failure.kind,
+    failure.fatal,
+    failure.message,
+    failure.stack ?? '',
+    failure.context ?? '',
+  ]);
+}
+
+/** Adds a failure, grouping identical ones repeated within two minutes and keeping the last 20. */
+export function mergeFailure(
+  failures: readonly AppFailure[],
+  input: FailureInput,
+  now: number = Date.now(),
+): { failures: AppFailure[]; failure: AppFailure } {
+  const at = new Date(now).toISOString();
+  const sanitized = safeFailure({
+    id: createId(),
+    sequence: 0,
+    at,
+    kind: input.kind,
+    fatal: input.fatal,
+    message: input.message,
+    ...(input.stack !== undefined ? { stack: input.stack } : {}),
+    ...(input.context !== undefined ? { context: input.context } : {}),
+    count: 1,
+    lastAt: at,
+  });
+
+  const maxSequence = failures.reduce((max, item) => Math.max(max, item.sequence), 0);
+  const signature = failureSignature(sanitized);
+  const existing = failures.find(
+    (item) =>
+      failureSignature(item) === signature &&
+      now - Date.parse(item.lastAt) <= REPORT_LIMITS.repeatWindowMs,
+  );
+
+  let nextFailure: AppFailure;
+  let rest: AppFailure[];
+  if (existing) {
+    nextFailure = {
+      ...existing,
+      sequence: maxSequence + 1,
+      count: existing.count + 1,
+      lastAt: at,
+    };
+    rest = failures.filter((item) => item.id !== existing.id);
+  } else {
+    nextFailure = { ...sanitized, sequence: maxSequence + 1 };
+    rest = [...failures];
+  }
+
+  const next = [nextFailure, ...rest]
+    .sort((left, right) => right.sequence - left.sequence)
+    .slice(0, REPORT_LIMITS.maxFailures);
+
+  return { failures: next, failure: nextFailure };
+}
+
+/** Composes the exact GitHub issue form payload shown in the preview. */
+export function buildReport(
+  draft: ReportDraft,
+  failures: readonly AppFailure[],
+  buildInfo: BuildInfo,
+  platform: string,
+): ReportPayload {
+  const rawDescription = draft.description.trim();
+  const rawContact = draft.contact.trim();
+  const failure =
+    (draft.failureId ? failures.find((item) => item.id === draft.failureId) : undefined) ??
+    failures[0] ??
+    null;
+
+  let truncated = false;
+  const description = neutralizeUserText(truncateText(rawDescription, REPORT_LIMITS.maxDescription));
+  if (rawDescription.length > REPORT_LIMITS.maxDescription) truncated = true;
+  const contact = neutralizeUserText(truncateText(rawContact, REPORT_LIMITS.maxContact));
+  if (rawContact.length > REPORT_LIMITS.maxContact) truncated = true;
+
+  const titleSource = redactSecrets(failure?.message ?? rawDescription)
+    .replace(/\s+/g, ' ')
+    .trim();
+  const title = `[Reporte] ${truncateText(titleSource, 80) || 'Sin descripción'}`;
+  const labels = ['bug'];
+
+  const sections: string[] = [
+    '### Qué pasó',
+    '',
+    description,
+    '',
+    '### Contacto',
+    '',
+    contact || 'No indicado',
+  ];
+
+  const finish = (body: string): ReportPayload => {
+    let finalBody = body;
+    if (finalBody.length > REPORT_LIMITS.maxBody) {
+      truncated = true;
+      finalBody = finalBody.slice(0, REPORT_LIMITS.maxBody);
+    }
+    return {
+      title,
+      labels,
+      body: finalBody,
+      url: issueUrl(title, labels, finalBody),
+      truncated,
+    };
+  };
+
+  if (!draft.includeTrace) return finish(sections.join('\n'));
+
+  const details: string[] = [
+    '### Detalles técnicos',
+    '',
+    '| Campo | Valor |',
+    '| ----- | ----- |',
+    `| Versión | ${neutralizeUserText(buildInfo.version || 'desconocido')} |`,
+    `| Commit | ${neutralizeUserText(buildInfo.commit || 'desconocido')} |`,
+    `| Sistema | ${neutralizeUserText(platform || 'desconocido')} |`,
+    `| Origen | ${failure?.kind ?? 'desconocido'} |`,
+    `| Cuándo | ${failure?.lastAt ?? failure?.at ?? 'desconocido'} |`,
+  ];
+  if (failure?.message) {
+    details.push(
+      '',
+      '**Mensaje**',
+      '',
+      neutralizeUserText(
+        truncateText(redactSecrets(failure.message), REPORT_LIMITS.maxMessage),
+      ),
+    );
+  }
+
+  let stack = '';
+  let logs = '';
+  if (failure?.stack) {
+    const redacted = redactSecrets(failure.stack);
+    const cut = truncateTrace(redacted, REPORT_LIMITS.maxStackLines);
+    if (cut !== redacted || redacted.includes(TRUNCATED_TRACE_MARKER)) truncated = true;
+    stack = truncateText(cut, REPORT_LIMITS.maxStack);
+    if (stack.length < cut.length) truncated = true;
+  }
+  if (failure?.context) {
+    const redacted = redactSecrets(failure.context);
+    const cut = keepLastLines(redacted, REPORT_LIMITS.maxLogLines);
+    if (cut.truncated || redacted.includes(TRUNCATED_TRACE_MARKER)) truncated = true;
+    logs = cut.text;
+  }
+
+  const assemble = (currentStack: string, currentLogs: string): string => {
+    const parts = [...sections, '', ...details];
+    if (currentStack !== '') {
+      parts.push('', `**Stack**\n\n\`\`\`text\n${currentStack}\n\`\`\``);
+    }
+    if (currentLogs !== '') {
+      parts.push('', `**Últimas líneas de log**\n\n\`\`\`text\n${currentLogs}\n\`\`\``);
+    }
+    return parts.join('\n');
+  };
+
+  let body = assemble(stack, logs);
+  while (body.length > REPORT_LIMITS.maxBody && (logs !== '' || stack !== '')) {
+    truncated = true;
+    if (logs !== '' && logs !== TRUNCATED_TRACE_MARKER) {
+      const lines = logs.split('\n');
+      if (lines.length > 1) {
+        logs =
+          lines[0] === TRUNCATED_TRACE_MARKER
+            ? [TRUNCATED_TRACE_MARKER, ...lines.slice(2)].join('\n')
+            : [TRUNCATED_TRACE_MARKER, ...lines.slice(1)].join('\n');
+      } else {
+        logs = '';
+      }
+    } else if (stack !== '' && stack !== TRUNCATED_TRACE_MARKER) {
+      const lines = stack.split('\n');
+      if (lines.length > 1) {
+        stack =
+          lines.at(-1) === TRUNCATED_TRACE_MARKER
+            ? [...lines.slice(0, -2), TRUNCATED_TRACE_MARKER].join('\n')
+            : [...lines.slice(0, -1), TRUNCATED_TRACE_MARKER].join('\n');
+      } else {
+        stack = '';
+      }
+    } else {
+      break;
+    }
+    body = assemble(stack, logs);
+  }
+
+  return finish(body);
+}
+
+function issueUrl(title: string, labels: readonly string[], body: string): string {
+  return `https://github.com/${REPORT_REPOSITORY}/issues/new?title=${encodeURIComponent(title)}&labels=${encodeURIComponent(labels.join(','))}&body=${encodeURIComponent(body)}`;
 }
 
 export interface UpdateFile {
@@ -447,34 +814,220 @@ export interface ComposedRequest {
   body: string | undefined;
 }
 
+export const VARIABLE_LIMITS = {
+  maxVariables: 100,
+  maxKeyLength: 120,
+  maxValueLength: 4_000,
+} as const;
+
+export interface VariableResolution {
+  text: string;
+  missing: string[];
+}
+
+export interface VariableNormalizationOk {
+  ok: true;
+  variables: KeyValue[];
+}
+
+export interface VariableNormalizationError {
+  ok: false;
+  error: string;
+}
+
+export type VariableNormalization = VariableNormalizationOk | VariableNormalizationError;
+
+const VARIABLE_REFERENCE_SOURCE = /\{\{\s*([A-Za-z_][A-Za-z0-9_.-]{0,63})\s*\}\}/g;
+
+/**
+ * Replaces `{{name}}` references in a single pass using the enabled variables.
+ * Invalid references (unclosed, spaces, leading digit) stay as literal text.
+ */
+export function resolveVariables(
+  text: string,
+  variables: readonly KeyValue[],
+): VariableResolution {
+  const enabled = new Map<string, string>();
+  for (const variable of variables) {
+    if (variable.enabled) enabled.set(variable.key, variable.value);
+  }
+
+  const missing: string[] = [];
+  const missingSet = new Set<string>();
+  const pattern = new RegExp(VARIABLE_REFERENCE_SOURCE.source, 'g');
+  const resolved = text.replace(pattern, (match, rawName: string) => {
+    const name = rawName.trim();
+    if (enabled.has(name)) return enabled.get(name) ?? '';
+    if (!missingSet.has(name)) {
+      missingSet.add(name);
+      missing.push(name);
+    }
+    return match;
+  });
+
+  return { text: resolved, missing };
+}
+
+export function missingVariablesMessage(missing: readonly string[]): string {
+  if (missing.length === 1) {
+    return `La variable "${missing[0]}" no está definida o está deshabilitada.`;
+  }
+  const names = missing.map((name) => `"${name}"`).join(', ');
+  return `Las variables ${names} no están definidas o están deshabilitadas.`;
+}
+
+/** Validates and normalizes the variables list received by `PUT /api/variables`. */
+export function normalizeVariables(value: unknown): VariableNormalization {
+  if (!Array.isArray(value)) {
+    return { ok: false, error: 'Las variables deben ser una lista.' };
+  }
+  if (value.length > VARIABLE_LIMITS.maxVariables) {
+    return {
+      ok: false,
+      error: `No se pueden guardar más de ${VARIABLE_LIMITS.maxVariables} variables.`,
+    };
+  }
+
+  const variables: KeyValue[] = [];
+  const enabledKeys = new Set<string>();
+
+  for (const item of value) {
+    if (!isRecord(item)) {
+      return { ok: false, error: 'Una de las variables no es válida.' };
+    }
+    if (typeof item.key !== 'string' || typeof item.value !== 'string') {
+      return { ok: false, error: 'Una de las variables no es válida.' };
+    }
+    if (typeof item.enabled !== 'boolean') {
+      return { ok: false, error: 'Una de las variables no es válida.' };
+    }
+
+    const key = item.key.trim();
+    if (key === '') {
+      return { ok: false, error: 'La clave de la variable no puede estar vacía.' };
+    }
+    if (key.length > VARIABLE_LIMITS.maxKeyLength) {
+      return {
+        ok: false,
+        error: `La clave de la variable no puede superar ${VARIABLE_LIMITS.maxKeyLength} caracteres.`,
+      };
+    }
+    if (item.value.length > VARIABLE_LIMITS.maxValueLength) {
+      return {
+        ok: false,
+        error: `El valor de la variable no puede superar ${VARIABLE_LIMITS.maxValueLength} caracteres.`,
+      };
+    }
+    if (item.enabled) {
+      if (enabledKeys.has(key)) {
+        return { ok: false, error: `La variable "${key}" está duplicada.` };
+      }
+      enabledKeys.add(key);
+    }
+
+    variables.push({
+      id: typeof item.id === 'string' && item.id !== '' ? item.id : createId(),
+      key,
+      value: item.value,
+      enabled: item.enabled,
+    });
+  }
+
+  return { ok: true, variables };
+}
+
+class VariableResolver {
+  readonly missing: string[] = [];
+  private readonly missingSet = new Set<string>();
+  private readonly enabled = new Map<string, string>();
+
+  constructor(variables: readonly KeyValue[]) {
+    for (const variable of variables) {
+      if (variable.enabled) this.enabled.set(variable.key, variable.value);
+    }
+  }
+
+  resolve(text: string): string {
+    const pattern = new RegExp(VARIABLE_REFERENCE_SOURCE.source, 'g');
+    return text.replace(pattern, (match, rawName: string) => {
+      const name = rawName.trim();
+      if (this.enabled.has(name)) return this.enabled.get(name) ?? '';
+      if (!this.missingSet.has(name)) {
+        this.missingSet.add(name);
+        this.missing.push(name);
+      }
+      return match;
+    });
+  }
+}
+
 const METHODS_WITHOUT_BODY: readonly HttpMethod[] = ['GET', 'HEAD'];
 
 /**
  * Turns the editor state into an actual HTTP request.
  * Missing schemes default to `http://` so `localhost:4000/health` just works.
  */
-export function composeRequest(request: SendRequestPayload): ComposedRequest {
-  const rawUrl = request.url.trim();
-  if (rawUrl === '') {
+export function composeRequest(
+  request: SendRequestPayload,
+  variables: readonly KeyValue[] = [],
+): ComposedRequest {
+  const resolver = new VariableResolver(variables);
+
+  const resolvedUrl = resolver.resolve(request.url.trim());
+  const resolvedParams = request.params.map((param) => ({
+    ...param,
+    key: resolver.resolve(param.key),
+    value: resolver.resolve(param.value),
+  }));
+  const resolvedHeaders = request.headers.map((header) => ({
+    ...header,
+    key: resolver.resolve(header.key),
+    value: resolver.resolve(header.value),
+  }));
+  const resolvedBody: RequestBody = {
+    mode: request.body.mode,
+    raw: request.body.mode === 'none' ? request.body.raw : resolver.resolve(request.body.raw),
+  };
+  const resolvedAuth: RequestAuth = {
+    mode: request.auth.mode,
+    token:
+      request.auth.mode === 'bearer' ? resolver.resolve(request.auth.token) : request.auth.token,
+    username:
+      request.auth.mode === 'basic'
+        ? resolver.resolve(request.auth.username)
+        : request.auth.username,
+    password:
+      request.auth.mode === 'basic'
+        ? resolver.resolve(request.auth.password)
+        : request.auth.password,
+  };
+
+  if (resolver.missing.length > 0) {
+    throw new Error(missingVariablesMessage(resolver.missing));
+  }
+
+  if (resolvedUrl === '') {
     throw new Error('La URL de la request está vacía.');
   }
 
-  const withScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(rawUrl) ? rawUrl : `http://${rawUrl}`;
+  const withScheme = /^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(resolvedUrl)
+    ? resolvedUrl
+    : `http://${resolvedUrl}`;
 
   let url: URL;
   try {
     url = new URL(withScheme);
   } catch {
-    throw new Error(`URL inválida: ${rawUrl}`);
+    throw new Error(`URL inválida: ${resolvedUrl}`);
   }
 
-  for (const param of request.params) {
+  for (const param of resolvedParams) {
     if (!param.enabled || param.key.trim() === '') continue;
     url.searchParams.append(param.key.trim(), param.value);
   }
 
   const headers: Record<string, string> = {};
-  for (const header of request.headers) {
+  for (const header of resolvedHeaders) {
     if (!header.enabled || header.key.trim() === '') continue;
     headers[header.key.trim()] = header.value;
   }
@@ -482,18 +1035,18 @@ export function composeRequest(request: SendRequestPayload): ComposedRequest {
   const hasHeader = (name: string) =>
     Object.keys(headers).some((key) => key.toLowerCase() === name.toLowerCase());
 
-  if (request.auth.mode === 'bearer' && request.auth.token !== '' && !hasHeader('authorization')) {
-    headers.Authorization = `Bearer ${request.auth.token.trim()}`;
+  if (resolvedAuth.mode === 'bearer' && resolvedAuth.token !== '' && !hasHeader('authorization')) {
+    headers.Authorization = `Bearer ${resolvedAuth.token.trim()}`;
   }
-  if (request.auth.mode === 'basic' && !hasHeader('authorization')) {
+  if (resolvedAuth.mode === 'basic' && !hasHeader('authorization')) {
     headers.Authorization = `Basic ${toBase64(
-      `${request.auth.username}:${request.auth.password}`,
+      `${resolvedAuth.username}:${resolvedAuth.password}`,
     )}`;
   }
 
   const body = METHODS_WITHOUT_BODY.includes(request.method)
     ? undefined
-    : buildBody(request.body, headers, hasHeader);
+    : buildBody(resolvedBody, headers, hasHeader);
 
   return { url: url.toString(), headers, body };
 }

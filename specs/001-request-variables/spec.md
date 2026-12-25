@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-13
 
-**Status**: Draft
+**Status**: Implemented
 
 **Input**: User description: "Variables {{var}} en requests: definir variables reutilizables y sustituirlas en URL, params, headers, body y auth al enviar."
 
@@ -176,18 +176,18 @@ aplicación y comprobando que la lista y la sustitución siguen funcionando.
 | Requirement | Acceptance criteria | Test |
 | ----------- | ------------------- | ---- |
 | FR-001 | AC-001 | `[AC-001] resuelve la URL con una variable` |
-| FR-002 | AC-001, AC-005 | `[AC-005] usa el valor actualizado al reenviar` |
-| FR-003 | AC-002, AC-003 | `[AC-003] resuelve params, headers y body` |
+| FR-002 | AC-001, AC-005 | `[AC-005] usa el valor actualizado al reenviar una request guardada` |
+| FR-003 | AC-002, AC-003 | `[AC-002] resuelve token y credenciales Basic`; `[AC-003] resuelve params, headers y body` |
 | FR-004 | AC-004 | `[AC-004] inserta el valor literal sin recodificar` |
-| FR-005 | AC-008, AC-009 | `[AC-008] bloquea el envío si falta la variable` |
+| FR-005 | AC-008, AC-009 | `[AC-008] bloquea el envio si falta la variable sin contactar al destino`; `[AC-009] nombra ambas variables inexistentes en un solo mensaje` |
 | FR-006 | AC-006 | `[AC-006] envia literal lo que no es una referencia` |
 | FR-007 | AC-007 | `[AC-007] no expande referencias anidadas` |
-| FR-008 | AC-011 | `[AC-011] persiste las variables del panel` |
-| FR-009 | AC-012 | `[AC-012] migra un store sin variables` |
-| FR-010 | AC-013 | `[AC-013] rechaza claves duplicadas` |
-| FR-011 | AC-010 | `[AC-010] una variable deshabilitada no resuelve` |
-| FR-012 | AC-014 | `[AC-014] recorta los espacios de la clave` |
-| FR-013 | AC-015 | `[AC-015] anuncia el estado del guardado` |
+| FR-008 | AC-011 | `[AC-011] persiste las variables entre reinicios`; `[AC-011] conserva nombre, valor y estado habilitado` |
+| FR-009 | AC-012 | `[AC-012] migra un store sin variables`; `[AC-012] acepta una lista ausente o invalida como error controlado` |
+| FR-010 | AC-013 | `[AC-013] rechaza claves duplicadas sin guardar nada`; `[AC-013] rechaza claves duplicadas habilitadas` |
+| FR-011 | AC-010 | `[AC-010] una variable deshabilitada bloquea el envio`; `[AC-010] una variable deshabilitada no resuelve` |
+| FR-012 | AC-014 | `[AC-014] recorta los espacios de la clave al guardar`; `[AC-014] recorta los espacios de la clave y no toca el valor` |
+| FR-013 | AC-015 | `[AC-015] anuncia el estado del guardado y deshabilita sin cambios` |
 
 ## Assumptions
 

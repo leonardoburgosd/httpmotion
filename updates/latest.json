@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "commit": "c563d052ef4e146f80cef3b8a02e002d436e967a",
+  "commit": "4cea23d7e9447b4355e942849a8e58eb94b619bb",
   "version": "0.7.0",
-  "publishedAt": "2026-12-23T04:44:50.946Z",
+  "publishedAt": "2026-12-25T18:25:54.502Z",
   "notes": "Variables, reporte de fallos y body JSON REST en cualquier lenguaje.",
   "files": [
     {
@@ -12,18 +12,18 @@
     },
     {
       "path": "build-info.json",
-      "sha256": "812383605cc3ca400e798b990f22907ede80945684c4c740230c880dc2275481",
+      "sha256": "9e2ecbeb12a42ae52e86c7aefab19acd2a1a5cda0eb77284600ba1648e25bc51",
       "size": 122
     },
     {
       "path": "main.cjs",
-      "sha256": "181319b27395b31f06058ee5df954027b58c95a44c4d287736e7131b89fe912a",
-      "size": 29799
+      "sha256": "c70098e79b98ede8966b07b836663c5e0c9fbdc90bfe529c360f7ebe043d3a60",
+      "size": 28889
     },
     {
       "path": "preload.cjs",
-      "sha256": "205dd29bbb4c50124f4d0d2cf68729588ae193659178f86f807ff07695d918d9",
-      "size": 4023
+      "sha256": "e94ccf6428677ae8eefb4dd6c02e49dc6813172118b90a5c258e9fbf70b44d80",
+      "size": 3906
     },
     {
       "path": "web/assets/main-C_CK4qHr.js",
@@ -47,8 +47,8 @@
     },
     {
       "path": "web/fonts/Montserrat-OFL.txt",
-      "sha256": "41cbef8d8a37b9e58a3c613a8958014bfc58801569c40211dfb251f600c6d718",
-      "size": 4492
+      "sha256": "8b7141c03fa4f8d44e6345d5d4931709290f0f67875e452e95ac1fd3a027802e",
+      "size": 4400
     },
     {
       "path": "web/fonts/Montserrat-Variable.woff2",
@@ -62,8 +62,8 @@
     },
     {
       "path": "web/index.html",
-      "sha256": "6cf951a1ad6de37154a9bc3c91893c3414d485b993bd2285a083b9bc25086ca9",
-      "size": 696
+      "sha256": "eec5406ea1582219ff49f6e7a25663c54a95eb7d46b34d1715e20ed9fa3fe484",
+      "size": 676
     },
     {
       "path": "web/report.html",
@@ -72,8 +72,8 @@
     },
     {
       "path": "web/updater-lib.cjs",
-      "sha256": "98ec47b3f90d6ae000d36ed950eb3da6251a88f0bfe583c97ade140feed2369f",
-      "size": 2468
+      "sha256": "69bad33a3d875883b26db37eb83b260f3c035aef821e0b03d85f8248cb582fc4",
+      "size": 2403
     }
   ]
 }

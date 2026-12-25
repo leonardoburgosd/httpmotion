@@ -293,6 +293,42 @@ describe('Verificación de actualizaciones', () => {
       await lib.compareManifestWithFiles({ manifest: base.manifest, filesDir: base.updatesFilesDir }),
     ).toEqual([]);
 
+    const crlf = await mutation(base, async (next) => {
+      const lfMain = 'main-v1\n';
+      const lfIndex = '<html></html>\n';
+      await writeFile(path.join(next.updatesFilesDir, 'main.cjs'), lfMain, 'utf8');
+      await writeFile(path.join(next.buildDir, 'main.cjs'), lfMain, 'utf8');
+      await writeFile(path.join(next.updatesFilesDir, 'web', 'index.html'), lfIndex, 'utf8');
+      await writeFile(path.join(next.buildDir, 'web', 'index.html'), lfIndex, 'utf8');
+      next.manifest = await buildManifest(next.updatesFilesDir, COMMIT_A);
+      await writeFile(
+        path.join(next.updatesFilesDir, 'main.cjs'),
+        lfMain.replace(/\n/g, '\r\n'),
+        'utf8',
+      );
+      await writeFile(
+        path.join(next.buildDir, 'main.cjs'),
+        lfMain.replace(/\n/g, '\r\n'),
+        'utf8',
+      );
+      await writeFile(
+        path.join(next.buildDir, 'web', 'index.html'),
+        lfIndex.replace(/\n/g, '\r\r\n'),
+        'utf8',
+      );
+    });
+    expect(
+      await lib.compareRuntimeArtifacts({
+        updatesFilesDir: crlf.updatesFilesDir,
+        desktopBuildDir: crlf.buildDir,
+        desktopDir: crlf.buildDir,
+        version: VERSION,
+      }),
+    ).toEqual([]);
+    expect(
+      await lib.compareManifestWithFiles({ manifest: crlf.manifest, filesDir: crlf.updatesFilesDir }),
+    ).toEqual([]);
+
     // build-info puede tener otro commit/builtAt (o faltar en la build) si coincide la versión.
     const differentBuildInfo = await mutation(base, async (next) => {
       const content = `${JSON.stringify({

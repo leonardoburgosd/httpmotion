@@ -33,6 +33,15 @@ function sha256(bytes) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
+function canonicalizeTextBytes(bytes) {
+  const buffer = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+  if (buffer.includes(0)) return buffer;
+  const text = buffer.toString('utf8');
+  if (!Buffer.from(text, 'utf8').equals(buffer)) return buffer;
+  const normalized = text.replace(/\r+\n?/g, '\n');
+  return normalized === text ? buffer : Buffer.from(normalized, 'utf8');
+}
+
 export function isAcceptedCommit({ manifestCommit, expectedCommit, isAncestor } = {}) {
   if (typeof manifestCommit !== 'string' || !COMMIT_PATTERN.test(manifestCommit)) return false;
   if (typeof expectedCommit !== 'string' || !COMMIT_PATTERN.test(expectedCommit)) return false;
@@ -96,7 +105,9 @@ export async function compareManifestWithFiles({ manifest, filesDir } = {}) {
     listed.add(file.path);
 
     try {
-      const bytes = await readFile(path.join(filesDir, ...file.path.split('/')));
+      const bytes = canonicalizeTextBytes(
+        await readFile(path.join(filesDir, ...file.path.split('/'))),
+      );
       if (bytes.length !== file.size || sha256(bytes) !== file.sha256) {
         problems.push(`El archivo ${file.path} no coincide con el manifiesto.`);
       }
@@ -170,7 +181,7 @@ export async function compareRuntimeArtifacts({
         readFile(path.join(updatesFilesDir, file)),
         readFile(path.join(desktopBuildDir, file)),
       ]);
-      if (!fromUpdates.equals(fromBuild)) {
+      if (!canonicalizeTextBytes(fromUpdates).equals(canonicalizeTextBytes(fromBuild))) {
         problems.push(`El archivo ${file} no coincide con la compilación actual.`);
       }
     } catch {
@@ -208,7 +219,7 @@ export async function compareRuntimeArtifacts({
           readFile(path.join(updatesFilesDir, 'web', ...relativePath.split('/'))),
           readFile(path.join(desktopBuildDir, 'web', ...relativePath.split('/'))),
         ]);
-        if (!fromUpdates.equals(fromBuild)) {
+        if (!canonicalizeTextBytes(fromUpdates).equals(canonicalizeTextBytes(fromBuild))) {
           problems.push(`El archivo web/${relativePath} no coincide con la compilación actual.`);
         }
       } catch {

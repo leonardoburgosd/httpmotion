@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { access, cp, mkdir, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { access, cp, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,6 +17,15 @@ const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:[-+][\w.-]+)?$/;
 
 function fail(message) {
   throw new Error(message);
+}
+
+function canonicalizeTextBytes(bytes) {
+  const buffer = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
+  if (buffer.includes(0)) return buffer;
+  const text = buffer.toString('utf8');
+  if (!Buffer.from(text, 'utf8').equals(buffer)) return buffer;
+  const normalized = text.replace(/\r+\n?/g, '\n');
+  return normalized === text ? buffer : Buffer.from(normalized, 'utf8');
 }
 
 async function requirePath(target, message) {
@@ -127,19 +136,19 @@ async function main() {
         fail(`Ruta de actualización no permitida: ${relativePath}`);
       }
       const fullPath = path.join(stagingDir, relativePath);
-      const info = await stat(fullPath);
-      if (info.size > UPDATE_LIMITS.maxFileBytes) {
+      const bytes = canonicalizeTextBytes(await readFile(fullPath));
+      if (bytes.length > UPDATE_LIMITS.maxFileBytes) {
         fail(`El archivo ${relativePath} supera el tamaño máximo permitido.`);
       }
-      totalBytes += info.size;
+      await writeFile(fullPath, bytes);
+      totalBytes += bytes.length;
       if (totalBytes > UPDATE_LIMITS.maxTotalBytes) {
         fail('La actualización supera el tamaño total permitido (20 MB).');
       }
-      const bytes = await readFile(fullPath);
       files.push({
         path: relativePath,
         sha256: createHash('sha256').update(bytes).digest('hex'),
-        size: info.size,
+        size: bytes.length,
       });
     }
 

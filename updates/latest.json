@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "commit": "b987fa657f0d139714de5e34619150c17643d6cb",
-  "version": "0.7.2",
-  "publishedAt": "2026-12-28T04:13:14.962Z",
-  "notes": "Ventana opaca y render por software en Linux y máquinas virtuales.",
+  "commit": "9d6d7c5c8adc09e5f5a3d70bfb952be3645d07aa",
+  "version": "0.7.3",
+  "publishedAt": "2026-12-28T04:33:08.222Z",
+  "notes": "Corrige el arranque en Linux VM: la configuración de GPU se aplica antes de app.whenReady().",
   "files": [
     {
       "path": "api.cjs",
@@ -12,13 +12,13 @@
     },
     {
       "path": "build-info.json",
-      "sha256": "5791c64d5bbc1274a211164f4344137e36562e2fd0e6a85b701c008c993d72e4",
+      "sha256": "44a0b79826a684b73d78d910000fb2aab01e80a1ba428ade4b86a21b2cddba55",
       "size": 122
     },
     {
       "path": "main.cjs",
-      "sha256": "f46cbb1f3e163397638a4843c934e41b2f15240219822a7d34efbb5fb57ffd01",
-      "size": 30658
+      "sha256": "db118337415290187308cd2d83732f45aaccbbe609e9ec0a4249b4b9c02b700b",
+      "size": 29703
     },
     {
       "path": "preload.cjs",

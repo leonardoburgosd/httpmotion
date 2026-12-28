@@ -4,6 +4,10 @@ const path = require('node:path');
 const { app, dialog } = require('electron');
 
 const { RUNTIME_FILES, runtimeDirFor, shouldSeedRuntime } = require('./runtime-lib.cjs');
+const { prepareLinuxVirtualMachine } = require('./linux-vm.cjs');
+
+// Debe ejecutarse antes de app.whenReady().
+prepareLinuxVirtualMachine(app);
 
 const gotLock = app.requestSingleInstanceLock();
 

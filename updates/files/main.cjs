@@ -1,5 +1,4 @@
 const crypto = require('node:crypto');
-const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
@@ -11,38 +10,6 @@ const { isUpdateAvailable } = require('./web/updater-lib.cjs');
 const bootstrapped = process.env.HTTPMOTION_BOOTSTRAPPED === '1';
 const appRoot = process.env.HTTPMOTION_APP_ROOT || app.getAppPath();
 const runtimeDir = process.env.HTTPMOTION_RUNTIME_DIR || app.getAppPath();
-
-const isLinuxVirtualMachine = () => {
-  if (process.platform !== 'linux') return false;
-  try {
-    const files = [
-      '/sys/class/dmi/id/product_name',
-      '/sys/class/dmi/id/sys_vendor',
-      '/sys/class/dmi/id/board_vendor',
-    ];
-    const text = files
-      .map((file) => {
-        try {
-          return fs.readFileSync(file, 'utf8');
-        } catch {
-          return '';
-        }
-      })
-      .join(' ');
-    return /vmware|virtualbox|innotek|qemu|kvm|xen|parallels|bochs|bhyve|virtual machine/i.test(text);
-  } catch {
-    return false;
-  }
-};
-
-// En una máquina virtual Linux sin aceleración 3D, Electron puede no mostrar la ventana.
-// Se usa render por software y X11 (XWayland) cuando está disponible.
-if (isLinuxVirtualMachine()) {
-  app.disableHardwareAcceleration();
-  if (process.env.WAYLAND_DISPLAY && process.env.DISPLAY) {
-    app.commandLine.appendSwitch('ozone-platform', 'x11');
-  }
-}
 
 app.setAppUserModelId('com.httpmotion.app');
 

@@ -27,10 +27,16 @@ describe('Ventana de escritorio en Linux', () => {
 
   it('[AC-002] usa ventana opaca y render por software en máquinas virtuales Linux', async () => {
     const main = await readFile(path.join(desktopDir, 'main.cjs'), 'utf8');
+    const bootstrap = await readFile(path.join(desktopDir, 'bootstrap.cjs'), 'utf8');
+    const linuxVm = await readFile(path.join(desktopDir, 'linux-vm.cjs'), 'utf8');
 
-    expect(main).toContain('const isLinuxVirtualMachine = () => {');
-    expect(main).toContain('app.disableHardwareAcceleration();');
-    expect(main).toContain("app.commandLine.appendSwitch('ozone-platform', 'x11');");
+    expect(linuxVm).toContain('app.disableHardwareAcceleration();');
+    expect(linuxVm).toContain("app.commandLine.appendSwitch('ozone-platform', 'x11');");
+    expect(bootstrap).toContain('prepareLinuxVirtualMachine(app);');
+    const whenReadyIndex = bootstrap.search(/\n\s*\.whenReady\(\)/);
+    expect(whenReadyIndex).toBeGreaterThan(-1);
+    expect(bootstrap.indexOf('prepareLinuxVirtualMachine(app);')).toBeLessThan(whenReadyIndex);
+    expect(main).not.toContain('app.disableHardwareAcceleration();');
     expect(main).toContain("const useTransparentWindow = process.platform !== 'linux';");
     expect(main).toContain('transparent: useTransparentWindow,');
     expect(main).toContain("backgroundColor: useTransparentWindow ? '#00000000' : '#222222',");

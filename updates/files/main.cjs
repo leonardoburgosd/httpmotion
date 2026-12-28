@@ -622,6 +622,26 @@ if (!gotLock) {
     }
   };
 
+  // En Linux/Wayland, Electron puede no emitir 'ready-to-show' en ventanas con show:false.
+  // Se muestra la ventana con el primer evento disponible para evitar que quede oculta.
+  const showWhenReady = (win, timeoutMs = 3000) => {
+    let shown = false;
+    const show = () => {
+      if (shown || win.isDestroyed()) return;
+      shown = true;
+      win.show();
+    };
+    win.once('ready-to-show', show);
+    if (process.platform === 'linux') {
+      win.webContents.once('did-finish-load', show);
+      win.webContents.once('did-fail-load', show);
+      const timer = setTimeout(show, timeoutMs);
+      if (typeof timer.unref === 'function') timer.unref();
+      win.once('closed', () => clearTimeout(timer));
+    }
+    return show;
+  };
+
   const openReportWindow = (failureId = null) => {
     if (failureId) reportInitialFailureId = failureId;
 
@@ -651,9 +671,7 @@ if (!gotLock) {
     });
 
     reportWindow.setMenuBarVisibility(false);
-    reportWindow.once('ready-to-show', () => {
-      if (reportWindow && !reportWindow.isDestroyed()) reportWindow.show();
-    });
+    showWhenReady(reportWindow);
 
     reportWindow.webContents.setWindowOpenHandler(({ url: target }) => {
       if (isSafeExternalUrl(target)) void shell.openExternal(target);
@@ -791,7 +809,7 @@ if (!gotLock) {
       },
     });
 
-    mainWindow.once('ready-to-show', () => mainWindow.show());
+    showWhenReady(mainWindow);
 
     for (const eventName of [
       'maximize',

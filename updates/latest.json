@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "commit": "4cea23d7e9447b4355e942849a8e58eb94b619bb",
-  "version": "0.7.0",
-  "publishedAt": "2026-12-25T18:25:54.502Z",
-  "notes": "Variables, reporte de fallos y body JSON REST en cualquier lenguaje.",
+  "commit": "ef2d51dc5317cdb3e2925df1f2ddde2d8cac1bad",
+  "version": "0.7.1",
+  "publishedAt": "2026-12-28T03:02:37.740Z",
+  "notes": "Corrige la ventana que no se abría en Linux Wayland.",
   "files": [
     {
       "path": "api.cjs",
@@ -12,13 +12,13 @@
     },
     {
       "path": "build-info.json",
-      "sha256": "9e2ecbeb12a42ae52e86c7aefab19acd2a1a5cda0eb77284600ba1648e25bc51",
+      "sha256": "8c09e03c51a6c13a9e1496515d253436f4f736971183ce60b739df61f5d09d2f",
       "size": 122
     },
     {
       "path": "main.cjs",
-      "sha256": "c70098e79b98ede8966b07b836663c5e0c9fbdc90bfe529c360f7ebe043d3a60",
-      "size": 28889
+      "sha256": "724d9f8f908d6b4235571cf0026834a799e49f852a175e1fb802fdbe8779d0da",
+      "size": 29504
     },
     {
       "path": "preload.cjs",

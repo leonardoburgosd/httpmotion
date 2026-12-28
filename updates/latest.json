@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "commit": "9d6d7c5c8adc09e5f5a3d70bfb952be3645d07aa",
-  "version": "0.7.3",
-  "publishedAt": "2026-12-28T04:33:08.222Z",
-  "notes": "Corrige el arranque en Linux VM: la configuración de GPU se aplica antes de app.whenReady().",
+  "commit": "22e872ae2baa24047b75773675d34edd238cb648",
+  "version": "0.7.4",
+  "publishedAt": "2026-12-28T04:54:26.740Z",
+  "notes": "Ventana visible en Linux VM: solo se desactiva la GPU, sin cambiar de plataforma en runtime.",
   "files": [
     {
       "path": "api.cjs",
@@ -12,7 +12,7 @@
     },
     {
       "path": "build-info.json",
-      "sha256": "44a0b79826a684b73d78d910000fb2aab01e80a1ba428ade4b86a21b2cddba55",
+      "sha256": "edf2f89032a45afa61b74c9f3b2f260e4391282a0f49b724ccdd9c012d43d3a0",
       "size": 122
     },
     {

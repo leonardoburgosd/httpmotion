@@ -26,13 +26,12 @@ function isLinuxVirtualMachine() {
 /**
  * Configura Electron para máquinas virtuales Linux sin aceleración 3D.
  * Debe llamarse antes de app.whenReady(): si no, Electron lanza un error.
+ * No se cambia la plataforma de ventanas en runtime: el proceso principal ya
+ * eligió Wayland y solo los hijos verían X11, lo que deja la ventana transparente.
  */
 function prepareLinuxVirtualMachine(app) {
   if (!isLinuxVirtualMachine()) return false;
   app.disableHardwareAcceleration();
-  if (process.env.WAYLAND_DISPLAY && process.env.DISPLAY) {
-    app.commandLine.appendSwitch('ozone-platform', 'x11');
-  }
   return true;
 }
 

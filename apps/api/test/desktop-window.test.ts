@@ -31,7 +31,7 @@ describe('Ventana de escritorio en Linux', () => {
     const linuxVm = await readFile(path.join(desktopDir, 'linux-vm.cjs'), 'utf8');
 
     expect(linuxVm).toContain('app.disableHardwareAcceleration();');
-    expect(linuxVm).toContain("app.commandLine.appendSwitch('ozone-platform', 'x11');");
+    expect(linuxVm).not.toContain('ozone-platform');
     expect(bootstrap).toContain('prepareLinuxVirtualMachine(app);');
     const whenReadyIndex = bootstrap.search(/\n\s*\.whenReady\(\)/);
     expect(whenReadyIndex).toBeGreaterThan(-1);

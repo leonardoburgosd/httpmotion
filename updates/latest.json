@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "commit": "ef2d51dc5317cdb3e2925df1f2ddde2d8cac1bad",
+  "commit": "6a5e82f576548804810f47c8f3dc7e13a7d291bd",
   "version": "0.7.1",
-  "publishedAt": "2026-12-28T03:02:37.740Z",
+  "publishedAt": "2026-12-28T03:10:13.553Z",
   "notes": "Corrige la ventana que no se abría en Linux Wayland.",
   "files": [
     {
@@ -12,7 +12,7 @@
     },
     {
       "path": "build-info.json",
-      "sha256": "8c09e03c51a6c13a9e1496515d253436f4f736971183ce60b739df61f5d09d2f",
+      "sha256": "e6cbb05ce884991a526c5cd0285622cc42c2a71a6ad639b655cc1d60b9e031a7",
       "size": 122
     },
     {

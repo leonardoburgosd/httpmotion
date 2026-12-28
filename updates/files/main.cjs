@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
@@ -10,6 +11,38 @@ const { isUpdateAvailable } = require('./web/updater-lib.cjs');
 const bootstrapped = process.env.HTTPMOTION_BOOTSTRAPPED === '1';
 const appRoot = process.env.HTTPMOTION_APP_ROOT || app.getAppPath();
 const runtimeDir = process.env.HTTPMOTION_RUNTIME_DIR || app.getAppPath();
+
+const isLinuxVirtualMachine = () => {
+  if (process.platform !== 'linux') return false;
+  try {
+    const files = [
+      '/sys/class/dmi/id/product_name',
+      '/sys/class/dmi/id/sys_vendor',
+      '/sys/class/dmi/id/board_vendor',
+    ];
+    const text = files
+      .map((file) => {
+        try {
+          return fs.readFileSync(file, 'utf8');
+        } catch {
+          return '';
+        }
+      })
+      .join(' ');
+    return /vmware|virtualbox|innotek|qemu|kvm|xen|parallels|bochs|bhyve|virtual machine/i.test(text);
+  } catch {
+    return false;
+  }
+};
+
+// En una máquina virtual Linux sin aceleración 3D, Electron puede no mostrar la ventana.
+// Se usa render por software y X11 (XWayland) cuando está disponible.
+if (isLinuxVirtualMachine()) {
+  app.disableHardwareAcceleration();
+  if (process.env.WAYLAND_DISPLAY && process.env.DISPLAY) {
+    app.commandLine.appendSwitch('ozone-platform', 'x11');
+  }
+}
 
 app.setAppUserModelId('com.httpmotion.app');
 
@@ -785,6 +818,9 @@ if (!gotLock) {
   };
 
   const openWindow = (url) => {
+    // En Windows/macOS la ventana es transparente para mostrar las esquinas redondeadas.
+    // En Linux se usa opaca porque la transparencia falla sin compositor o aceleración 3D.
+    const useTransparentWindow = process.platform !== 'linux';
     mainWindow = new BrowserWindow({
       width: 1380,
       height: 900,
@@ -793,9 +829,8 @@ if (!gotLock) {
       title: 'HttpMotion',
       icon: path.join(appRoot, 'assets', 'icon.png'),
       frame: false,
-      // Ventana transparente para que las esquinas redondeadas de la web muestren el escritorio.
-      transparent: true,
-      backgroundColor: '#00000000',
+      transparent: useTransparentWindow,
+      backgroundColor: useTransparentWindow ? '#00000000' : '#222222',
       hasShadow: false,
       resizable: true,
       autoHideMenuBar: true,

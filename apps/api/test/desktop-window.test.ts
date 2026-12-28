@@ -24,4 +24,15 @@ describe('Ventana de escritorio en Linux', () => {
     expect(main).not.toContain("mainWindow.once('ready-to-show'");
     expect(main).not.toContain("reportWindow.once('ready-to-show'");
   });
+
+  it('[AC-002] usa ventana opaca y render por software en máquinas virtuales Linux', async () => {
+    const main = await readFile(path.join(desktopDir, 'main.cjs'), 'utf8');
+
+    expect(main).toContain('const isLinuxVirtualMachine = () => {');
+    expect(main).toContain('app.disableHardwareAcceleration();');
+    expect(main).toContain("app.commandLine.appendSwitch('ozone-platform', 'x11');");
+    expect(main).toContain("const useTransparentWindow = process.platform !== 'linux';");
+    expect(main).toContain('transparent: useTransparentWindow,');
+    expect(main).toContain("backgroundColor: useTransparentWindow ? '#00000000' : '#222222',");
+  });
 });

@@ -49,8 +49,9 @@ describe('Fuente Montserrat y ventana redondeada', () => {
 
   it('[AC-012] la ventana de escritorio permite esquinas transparentes y redondeadas', async () => {
     const main = await readFile(path.join(repoRoot, 'apps', 'desktop', 'main.cjs'), 'utf8');
-    expect(main).toMatch(/transparent:\s*true/);
-    expect(main).toContain("backgroundColor: '#00000000'");
+    expect(main).toContain("const useTransparentWindow = process.platform !== 'linux';");
+    expect(main).toContain('transparent: useTransparentWindow,');
+    expect(main).toContain("backgroundColor: useTransparentWindow ? '#00000000' : '#222222',");
     expect(main).toMatch(/frame:\s*false/);
   });
 
